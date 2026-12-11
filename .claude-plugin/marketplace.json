@@ -8,7 +8,7 @@
     {
       "name": "meter",
       "source": "./",
-      "description": "OOH/DOOH inventory and projected audience calculations with METER."
+      "description": "OOH/DOOH inventory, audience planning and saved campaign calculations with METER Planning."
     }
   ],
   "metadata": {

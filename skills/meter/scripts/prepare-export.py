@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate a final campaign and prepare an XLSX bundle using local map tiles only."""
 import argparse
+from decimal import Decimal
 import hashlib
 import importlib.util
 import json
@@ -26,14 +27,24 @@ def load_helper(name):
     return module
 
 
-def contact_metrics(record):
-    metrics = {}
-    for key in ("ots", "lts"):
-        value = record.get(key)
-        require(value is None or type(value) in (int, float) and math.isfinite(value) and 0 <= value < 1e15,
-                key + ": expected nonnegative finite Excel contacts or null")
-        metrics[key] = value
-    return metrics
+CITY_CONTACT_FACTOR = {"thousands": 1000}       # documented unit of Planning city OTS/LTS
+SURFACE_UNITS = {"thousands": 1000, "contacts": 1, "unverified": None}
+
+
+def raw_metric(value, label):
+    require(value is None or type(value) in (int, float) and math.isfinite(value) and 0 <= value < 1e12,
+            label + ": expected a nonnegative finite value or null")
+    return value
+
+
+def scaled(value, factor):
+    """Multiply once with decimal arithmetic so the saved cell equals the documented conversion."""
+    if value is None or factor is None:
+        return value
+    result = Decimal(str(value)) * factor
+    number = float(result)
+    require(number < 1e15 and Decimal(str(number)) == result, "converted contacts exceed Excel precision")
+    return int(number) if number.is_integer() else number
 
 
 def prepare(ledger, model):
@@ -43,23 +54,29 @@ def prepare(ledger, model):
     require(summary["final_confirmed"], "a successful fresh final_validation is required")
     normalized = inventory.calculate(model)
     final = next(s for s in ledger["scenarios"] if s["name"] == ledger["final_scenario"])
-    ids = final["request"]["surfaces"]
-    contact_metrics(final["result"])
+    ids = final["request"]["surfaceIds"]
+    result = final["result"]
+    factor = CITY_CONTACT_FACTOR[result["contact_units"]] if result.get("contact_units") else None
+    contacts = {key: scaled(raw_metric(result.get(key), key), factor) for key in ("ots", "lts")}
     surface_metrics = final.get("surface_metrics")
-    metrics_by_id = {}
+    metrics_by_id, surface_units = {}, None
     if surface_metrics is not None:
         require(isinstance(surface_metrics, dict), "surface_metrics must be an object")
-        require(surface_metrics.get("methodology") == summary["methodology"], "surface metrics methodology mismatch")
         require(campaign.canonical(surface_metrics.get("request")) == campaign.canonical(final["request"]),
                 "surface metrics request differs from final campaign")
         campaign.nonblank(surface_metrics.get("source_reference"), "surface_metrics.source_reference")
+        surface_units = surface_metrics.get("units")
+        require(surface_units in SURFACE_UNITS, "surface_metrics.units: expected thousands, contacts or unverified")
+        if surface_units != "unverified":
+            campaign.nonblank(surface_metrics.get("scale_evidence"),
+                              "surface_metrics.scale_evidence (control comparison establishing the per-surface scale)")
         require(isinstance(surface_metrics.get("rows"), list), "surface_metrics.rows must be a list")
         for record in surface_metrics["rows"]:
             require(isinstance(record, dict), "surface metric row must be an object")
             key = record.get("id")
             require(type(key) is int and key in ids and key not in metrics_by_id,
                     "surface metrics contain unknown or duplicate ID")
-            metrics_by_id[key] = contact_metrics(record)
+            metrics_by_id[key] = {k: scaled(raw_metric(record.get(k), k), SURFACE_UNITS[surface_units]) for k in ("ots", "lts")}
     require(normalized["selected_ids"] == ids, "export roster/order differs from final calculation")
     require(campaign.canonical(normalized["campaign"]["parameters"]) == campaign.canonical(ledger["brief"]["parameters"]),
             "budget/export parameters differ from final calculation")
@@ -83,32 +100,33 @@ def prepare(ledger, model):
         require(ledger["brief"]["budget_mode"] != "confirmed" or normalized["budget_status"] == "confirmed",
                 "confirmed budget requested but prices are estimated or incomplete")
     rows_by_id = {row["id"]: row for row in normalized["rows"]}
+    parameters = ledger["brief"]["parameters"]
+    country_code = parameters["country"]
+    country_name = ledger["brief"].get("country_name")
     rows = []
     for seq, key in enumerate(ids, 1):
         source = rows_by_id[key]
         metadata = source["metadata"]
-        expected_city = ledger["brief"]["parameters"]["city"]
-        require(not metadata.get("city") or metadata["city"] == expected_city,
+        require(not metadata.get("city") or metadata["city"] == parameters["city"],
                 f"ID {key}: inventory city differs from campaign")
-        country_code = ledger["brief"]["parameters"].get("countryCode")
-        if country_code is not None:
-            require(isinstance(country_code, str) and re.fullmatch(r"[A-Z]{2}", country_code),
-                    "campaign countryCode must be an uppercase ISO alpha-2 code")
-        if country_code and metadata.get("cntry"):
+        if metadata.get("cntry"):
             require(str(metadata["cntry"]).strip().upper() == country_code,
                     f"ID {key}: inventory country code differs from campaign")
         else:
-            require(not metadata.get("country") or metadata["country"] == ledger["brief"]["country"],
-                    f"ID {key}: inventory country differs from campaign; retain countryCode and cntry to compare localized names")
+            require(not metadata.get("country") or not country_name or metadata["country"] == country_name,
+                    f"ID {key}: inventory country differs from campaign; retain cntry to compare localized names")
         rows.append({"seq": seq, "id": key, "metadata": metadata, "coordinates": source["coordinates"],
                      "media_class": source["media_class"], "availability": source["availability"],
                      "metrics": metrics_by_id.get(key, {"ots": None, "lts": None}),
                      "warnings": source["warnings"], "source_reference": normalized["inventory_source_reference"]})
-    return {"schema_version": 1, "brief": ledger["brief"], "summary": summary,
-            "result": final["result"], "rows": rows,
+    return {"schema_version": 2, "brief": ledger["brief"], "summary": summary,
+            "result": result, "contacts": {**contacts, "source_unit": result.get("contact_units"), "factor": factor},
+            "campaign": final["campaign"], "rows": rows,
             "surface_metrics_source_reference": surface_metrics["source_reference"] if surface_metrics is not None else None,
+            "surface_metrics_units": surface_units,
+            "surface_metrics_scale_evidence": surface_metrics.get("scale_evidence") if surface_metrics is not None else None,
             "budget": {k: v for k, v in normalized.items() if k not in ("rows", "eligible_ids", "excluded_ids")} if requested_budget else None,
-            "limitations": summary["limitations"] + ["Availability is unconfirmed."]}
+            "limitations": summary["limitations"] + [item for item in normalized["limitations"] if item not in inventory.GENERAL_LIMITATIONS] + ["Availability is unconfirmed."]}
 
 
 def world_pixel(lat, lng, zoom):

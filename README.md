@@ -6,9 +6,9 @@
   <img src="assets/meter-logo.svg" alt="METER" width="340" height="64">
 </picture>
 
-Plan outdoor advertising with METER in Claude Code, Cowork, ChatGPT and Codex. Discover OOH/DOOH inventory, calculate projected audience Universe, OTS and Reach, inspect audience profiles, and prepare address-program spreadsheets from validated results.
+Plan outdoor advertising with METER Planning in Claude Code, Cowork, ChatGPT and Codex. Find sellable OOH/DOOH inventory, calculate audience Universe and city OTS, LTS and Reach N+ for historical periods in saved planning campaigns, and prepare address-program spreadsheets from validated results.
 
-Requires a connected existing METER account with access to the requested tools and country. Installing the plugin grants no additional data access. It provides analytical planning, with no subscription sales, upgrades, checkout, advertising booking, payments or advertisements.
+Requires a connected existing METER account whose Planning connection has the requested country and features. Installing the plugin grants no additional data access. Campaigns are saved in METER Planning under the team that owns the plugin connection's API key: that operator team sees them in the Meter.Planning app, while each plugin user sees only their own or shared campaigns. Calculations spend that team's API units, shared by all users of the connection. It provides analytical planning, with no subscription or unit sales, upgrades, checkout, advertising booking, payments or advertisements.
 
 ## Install in Claude Code
 
@@ -31,44 +31,49 @@ Use the plugin's released ZIP with Cowork's plugin upload flow, or install from 
 
 ## Try it
 
-- “Find up to three inventory records in Ташкент. Show their METER IDs, addresses and actual OOH/DOOH classification.”
-- “Calculate the audience Universe in Ташкент for ages 20–45, all genders and income abc.”
-- “Using those exact surface IDs, calculate legacy OTS and Reach for the same audience and period. Label modeled contacts separately from unique audience.”
-- “Create an XLSX address program from those results, with campaign totals, an inventory table and a numbered city map.”
+- “Find three sellable surfaces in Tashkent, Uzbekistan. Show their METER IDs, addresses, operator and digital flag.”
+- “Calculate the audience Universe in Tashkent for ages 20–45, all genders and income groups A, B and C.”
+- “Create a test campaign for 1–7 September 2026 with those surfaces and calculate OTS, LTS and Reach 1+. I confirm creating it.”
+- “Create an XLSX address program from that saved campaign, with city totals, the surface table and a numbered city map.”
 
-Use a city and period covered by your account. Spreadsheet creation depends on file-authoring tools available in your client; this package does not install a spreadsheet runtime.
+Use a city and historical period covered by your connection. Spreadsheet creation depends on file-authoring tools available in your client; this package does not install a spreadsheet runtime.
 
 Client-ready address programs include a city map whose point numbers match the inventory table, unless a table-only export was requested. Missing coordinates, a basemap or authoring capabilities must be disclosed as an incomplete export. See the [export contract](skills/meter/references/excel-export.md).
 
 ## Calculation behavior
 
-There are 16 METER tools. The [dated country guide](skills/meter/references/country-coverage.md) contains verified combined OTS/Reach examples in **24 countries**: legacy in 22 and New OTS in 6, with four countries represented in both. Without an explicit method, Italy and Morocco use New OTS; the other 22 use legacy. An explicit methodology is preserved. This is sampled API evidence from 22 October 2026 for September 2026, not live coverage or a guarantee for every city, surface, audience, period or other endpoint. Access still depends on the account and country subscription; other countries remain unverified rather than prohibited.
+Version 2.0.0 uses the METER Planning tools listed in the [routing guide](skills/meter/references/api-routing.md) with their API units, effects and requirements. The earlier METER v4 tools (legacy and New OTS calculations, broadcast, mock campaigns, spectrum combination) are retired; their results are not comparable with Planning results.
 
-A `no_data` result means data is unavailable for that request, not zero. When permitted by the brief and country guidance, the skill tries equivalent legacy once and names the method used. Italy and Morocco have no automatic legacy fallback because their audited legacy results were zero. HTTP 200 with zero metrics does not establish working calculation coverage. An optional offline [routing helper](skills/meter/references/country-coverage.md#optional-local-routing-helper) makes the same recommendation without calling METER or granting access.
+- **Settings per city.** OTS version and reach model come from the city catalog; the city default is used unless another listed setting is requested and the connection has the corresponding feature. See [methodology](skills/meter/references/methodology.md). An optional offline routing helper checks a requested setting against a retained city list.
+- **Historical periods only.** Calculations end at least two days before today. For future dates the skill calculates a comparable past period and labels the result as an estimate by historical analog; it never presents a forecast. There is no broadcast or share-of-voice calculation.
+- **Units of the results.** City OTS and LTS arrive in thousands and are reported as contacts after one conversion; Reach 1+ people come from the saved result; Reach N+ is a fraction of that result's Universe. Per-surface values have an undocumented scale and are shown as returned. Reach is never summed across surfaces or cities. See [metrics](skills/meter/references/metrics.md).
+- **Changes need consent.** Reading is free of confirmation. Campaigns are created and calculated on the user's request; destructive changes need the current version and an edit lock; deleting a campaign, changing its country or taking over a lock needs explicit confirmation. Audience segment exports send mobile-device IDs outside METER and run only after the user confirms city, segment type, recipient and size; they are never retried automatically.
 
-Campaign Reach optimization compares whole-program calculations under a persisted brief. The optional local ledger checker detects changed requests and selects the best recorded feasible result; it is not a hosted optimizer or proof of global optimality. See [campaign planning](skills/meter/references/campaign-planning.md).
+Campaign Reach optimization compares whole-program calculations under a persisted brief. The optional local ledger checker and the Planning read-back helper detect changed requests, check units and select the best recorded feasible result; they are not a hosted optimizer or proof of global optimality. See [campaign planning](skills/meter/references/campaign-planning.md).
 
 Program preparation also checks inventory status and conflicting static/digital metadata before selection. An optional local helper calculates a sourced or explicitly assumed budget by component and range; missing prices remain unavailable, and placement availability remains unconfirmed. See [inventory and budget](skills/meter/references/inventory-budget.md).
 
-The local [XLSX builder](skills/meter/references/export-builder.md) binds the final campaign IDs to the table, editable budget and embedded numbered map. It uses available client authoring tools and cached attributed tiles, adds readable detail panels for dense points and checks the saved workbook. Missing map inputs or prices remain explicit partial results; it fetches no basemap and installs no renderer.
+The local [XLSX builder](skills/meter/references/export-builder.md) binds the final saved campaign to the table, editable budget and embedded numbered map. It uses available client authoring tools and cached attributed tiles and checks the saved workbook, including the thousands-to-contacts conversion. Missing map inputs or prices remain explicit partial results; it fetches no basemap and installs no renderer.
 
-Historical small-scenario API measurements were roughly <1 second for simple queries, 1–3 seconds for selection/legacy calculations, 6–8 seconds for New OTS, and 12–15 seconds for some breakdowns. These exclude OAuth and remote MCP overhead and are not an SLA. See [method timings and limitations](skills/meter/references/performance.md).
+Lookups and changes complete within 60 seconds; calculations and suggestions can take up to 4 minutes. See [response times](skills/meter/references/performance.md).
 
 ## Troubleshooting
 
 First identify the requested connection and the failing layer. A different METER integration's result does not validate this package, a website-root 404 does not test the MCP endpoint, and a successful status/docs probe does not validate campaign calculations. The [diagnostics guide](skills/meter/references/diagnostics.md) distinguishes these cases and provides an optional read-only local classifier. Its package version resource identifies those files; installed skills, MCP server and calculation service versions are separate observations.
 
-- **Client authentication / MCP endpoint HTTP 401:** reconnect METER in the client’s connection settings (`/mcp` in Claude Code) and complete OAuth. A 401 inside a tool's upstream API result does not by itself establish a client login failure.
-- **Existing access required:** explain that the capability is unavailable under the signed-in account’s current entitlements. Check existing access with the account administrator; do not start a subscription, upgrade or payment flow. Reinstalling or repeated sign-in does not change entitlements.
-- **Wallet verification unavailable:** try again shortly; an outage does not grant temporary data access.
-- **Access denied / invalid country scope:** ask your METER administrator to check your existing account's tool and country permissions. Installing again does not grant permissions.
-- **New OTS no_data:** consult the country guide. Use equivalent legacy once if the task permits; IT/MA retain the unavailable result without automatic legacy fallback. Do not invent metrics.
-- **Timeout:** narrow the inventory/period or try later. Avoid repeating an unchanged request automatically.
-- **Incomplete inventory:** finish pagination or narrow the query before producing a final program.
+- **Client authentication / MCP endpoint HTTP 401:** reconnect METER in the client’s connection settings (`/mcp` in Claude Code) and complete OAuth.
+- **Existing access required:** explain that the capability is unavailable under the signed-in account’s current access. Check existing access with the account administrator; do not start a subscription, upgrade or payment flow. Reinstalling or repeated sign-in does not change access.
+- **Planning connection unavailable:** the METER Planning connection behind the plugin needs attention from the METER connection operator; report the request ID.
+- **Country, city or feature unavailable:** the connection does not include it. Do not switch country, identity or campaign to bypass it.
+- **Unit window exhausted:** the connection's 5-hour or 7-day allowance is used up until the reported reset time. Do not loop.
+- **Own lock refused:** renew or release your lock with the `editToken` you received; without it the server treats the call as another holder's.
+- **Campaign changed or locked:** re-read the campaign and its version; wait for another editor's lock or confirm a takeover explicitly.
+- **Unknown outcome or timeout:** read the campaign before repeating anything; never resend a segment export automatically.
+- **Retired tool name:** an older client or instruction called a v4 tool; use the Planning tools from the current tool list.
 
 ## Data and security
 
-The package contains instructions, branding, one HTTPS MCP configuration and optional local helpers for country routing, campaign validation, budgets, XLSX exports and diagnostics. Helpers use no network or credentials; export helpers write only explicitly named new local outputs. The package installs no executable hooks, local MCP server or database connector. Calculation inputs and results pass between your assistant client and METER. Authentication is handled through OAuth; never put passwords or tokens in prompts or GitHub issues. See [data handling](docs/data-handling.md) and [security reporting](SECURITY.md).
+The package contains instructions, branding, one HTTPS MCP configuration and optional local helpers for OTS-setting routing, Planning result read-back, campaign validation, budgets, XLSX exports and diagnostics. Helpers use no network or credentials; export helpers write only explicitly named new local outputs. The package installs no executable hooks, local MCP server or database connector. Calculation inputs and results pass between your assistant client and METER; saved campaigns are stored under the connection operator's Planning team, and a confirmed segment export sends an audience segment to the recipient you name. Authentication is handled through OAuth; never put passwords or tokens in prompts or GitHub issues. See [data handling](docs/data-handling.md) and [security reporting](SECURITY.md).
 
 ## Development and review
 

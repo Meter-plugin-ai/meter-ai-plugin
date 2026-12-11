@@ -20,7 +20,10 @@ if check:
 else:
     version_file.write_bytes(version_bytes)
 manifest = {k: source_manifest[k] for k in ("name", "version", "description", "author", "homepage", "repository", "keywords")}
-manifest["description"] = "Plan outdoor advertising with METER: discover OOH/DOOH inventory, calculate projected audience, OTS and Reach, and prepare address programs."
+manifest["description"] = "Plan outdoor advertising with METER Planning: find sellable OOH/DOOH inventory, calculate city OTS, LTS and Reach in saved campaigns, and prepare address programs."
+catalog = json.loads((root / "skills/meter/references/planning-operations.json").read_text())
+# Write is declared because campaign operations save state; it follows the catalog, not a fixed list.
+capabilities = ["Read"] + (["Write"] if any(op["effect"] != "read" for op in catalog["operations"]) else [])
 manifest.update({
     "skills": "./skills/",
     "mcpServers": "./.mcp.json",
@@ -30,15 +33,15 @@ manifest.update({
         "longDescription": submission["app_info"]["description"],
         "developerName": "METER",
         "category": "Data & Analytics",
-        "capabilities": ["Read"],
+        "capabilities": capabilities,
         "websiteURL": "https://meter.ad",
         "supportURL": "https://meter.ad",
         "privacyPolicyURL": "https://meter.ad/privacy-policy",
         "termsOfServiceURL": "https://meter.ad/terms-of-service?lang=en",
         "defaultPrompt": [
-            "Find OOH/DOOH inventory in my campaign city.",
-            "Calculate OTS and Reach for my selected surfaces.",
-            "Prepare an address program from validated METER results."
+            "Find sellable OOH/DOOH surfaces in my campaign city.",
+            "Calculate OTS and Reach for a historical period in a new campaign.",
+            "Prepare an address program from my saved METER campaign."
         ],
         "brandColor": "#390050",
         "composerIcon": "./assets/meter-logo-square.png",
@@ -60,10 +63,10 @@ manifest["extensions"] = {"com.openai": {"review": {"test_cases": {
 }}}}
 manifest["extensions"]["com.openai"]["review"].update({
     "commerce": False,
-    "commerce_description": "Analytical research for existing METER accounts only. The plugin retrieves inventory and computes aggregate projected audience metrics. It does not serve ads, sell or book placements, sell subscriptions, promote upgrades, or provide checkout, top-ups or payments. Existing entitlements are enforced; unavailable access is explained without a purchase flow.",
+    "commerce_description": "Analytical research for existing METER accounts only. The plugin retrieves inventory, saves and calculates planning campaigns in METER Planning under the connection operator's team and, on explicit confirmation, exports an audience segment to a recipient the user names. It does not serve ads, sell or book placements, sell subscriptions or API units, promote upgrades, or provide checkout, top-ups or payments. Existing entitlements are enforced; unavailable access is explained without a purchase flow.",
 })
 manifest["extensions"]["com.openai"]["publication"] = {
-    "release_notes": "1.0.8: clarifies geographic inputs for surface selection and country-wide inventory."
+    "release_notes": "2.0.0: moves to METER Planning tools: saved campaigns with edit locks, city OTS/LTS/Reach for historical periods, API units shared by all users of the connection, explicit-consent campaign changes and confirmed segment exports. The previous METER v4 tools, forecasts and broadcast calculations are retired."
 }
 # Only include publisher-approved optional fields when supplied in the source.
 if "license" in source_manifest:

@@ -1,5 +1,7 @@
 # OpenAI verification
 
+> Historical record for the 0.2.x–1.0.x packages, which used the retired METER v4 tools. Version 2.0.0 (METER Planning tools) has not yet been verified against the live service; its checks are recorded separately when performed.
+
 Verified on 7 September 2026 for package 0.2.0, with deployment, native client and OpenAI portal checks repeated on 8 September. These checks establish package integrity and the tested workflows; they do not establish official directory approval.
 
 ## Package and listing

@@ -103,11 +103,17 @@ def verify(bundle, filename):
                         "contacts must be numeric at " + ref)
                 close(cell.get("value"), expected, "projected contacts mismatch at " + ref)
 
+        units = bundle.get("surface_metrics_units")
         for col, key in (("M", "ots"), ("N", "lts")):
-            require(address.get(col + "5", {}).get("value") == key.upper() + ": прогноз контактов",
-                    "contact column label mismatch")
+            label = (key.upper() + " поверхности: контакты за расчётный период" if units and units != "unverified"
+                     else key.upper() + " поверхности: значение Planning, масштаб не подтверждён")
+            require(address.get(col + "5", {}).get("value") == label, "per-surface metric label/scale mismatch")
         metric_source = bundle.get("surface_metrics_source_reference")
-        source_label = "OTS/LTS: " + metric_source if metric_source else "OTS/LTS поверхностей: данные не предоставлены"
+        evidence = bundle.get("surface_metrics_scale_evidence")
+        if metric_source:
+            source_label = "OTS/LTS поверхностей: " + metric_source + ("; масштаб: " + evidence if evidence else "")
+        else:
+            source_label = "OTS/LTS поверхностей: данные не предоставлены"
         source_cell = address.get("A4", {})
         require(source_cell.get("formula") is None and source_cell.get("value") in (source_label, "'" + source_label),
                 "surface metrics provenance mismatch")
@@ -120,7 +126,7 @@ def verify(bundle, filename):
             for col in "BCDEFGHIJ":
                 require(not address.get(f"{col}{i}", {}).get("formula"), "source text interpreted as formula")
             expected_text = {"C": row["metadata"].get("address") or "нет адреса в источнике",
-                             "D": row["metadata"].get("supplierId"), "E": row["metadata"].get("type"),
+                             "D": row["metadata"].get("owner"), "E": row["metadata"].get("type"),
                              "F": row["metadata"].get("dimension"), "G": "DOOH" if row["media_class"] == "digital" else "OOH",
                              "H": row["metadata"].get("side"), "I": "; ".join(row["warnings"]), "J": "не подтверждено"}
             for col, value in expected_text.items():
@@ -143,9 +149,9 @@ def verify(bundle, filename):
         require(xml(sheets["Адресная программа"]).find("s:tableParts/s:tablePart", NS) is not None, "address filter table missing")
         summary = cells(sheets["Карта и итог"])
         parameters = bundle["brief"]["parameters"]
-        audience = parameters.get("audience") or {
-            "age_from": parameters["ageFrom"], "age_to": parameters["ageTo"],
-            "gender": parameters["gender"], "income": parameters["income"]}
+        audience = parameters["audience"]
+        result = bundle["result"]
+        frequency = bundle["summary"]["frequency"]
 
         def literal(ref, expected):
             cell = summary.get(ref, {})
@@ -154,11 +160,14 @@ def verify(bundle, filename):
                     "campaign metadata mismatch at " + ref)
 
         literal("B3", parameters["city"])
-        literal("B6", f"{audience['gender']}, {audience['age_from']}–{audience['age_to']}, {audience['income']}")
-        literal("A8", f"Reach {bundle['summary']['frequency']}+ программы")
+        audience_text = "; ".join(filter(None, [
+            f"{audience['gender']}, {audience['ageFrom']}–{audience['ageTo']}, доход {''.join(audience['income'])}",
+            f"дети: {audience['haveKids']}" if audience.get("haveKids") else None,
+            f"тип местности: {audience['urbanRural']}" if audience.get("urbanRural") else None]))
+        literal("B6", audience_text)
+        literal("A8", f"Reach {frequency}+ ({bundle['summary']['contact_basis'].upper()}) города")
         literal("B11", bundle["summary"]["methodology"])
-        controls = {k: v for k, v in parameters.items()
-                    if k not in ("city", "periodFrom", "periodTo", "audience", "ageFrom", "ageTo", "gender", "income")}
+        controls = {k: v for k, v in parameters.items() if k not in ("city", "dateFrom", "dateTo", "audience")}
         control_cell = summary.get("B12", {})
         require(control_cell.get("formula") is None and control_cell.get("type") in ("s", "inlineStr", "str"),
                 "campaign controls must be literal JSON")
@@ -166,7 +175,7 @@ def verify(bundle, filename):
         book_properties = xml("xl/workbook.xml").find("s:workbookPr", NS)
         date1904 = book_properties is not None and book_properties.attrib.get("date1904") in ("1", "true")
         epoch = date(1904, 1, 1) if date1904 else date(1899, 12, 30)
-        for ref, key in (("B4", "periodFrom"), ("B5", "periodTo")):
+        for ref, key in (("B4", "dateFrom"), ("B5", "dateTo")):
             cell = summary.get(ref, {})
             require(cell.get("formula") is None, "campaign date must be literal at " + ref)
             if cell.get("type") == "d":
@@ -185,18 +194,44 @@ def verify(bundle, filename):
         literal("B15", "полная" if bundle["map"]["complete"] else "частичная: " + str(bundle["map"].get("reason")))
         literal("B16", "Наличие не подтверждено")
         literal("B18", bundle["budget"]["budget_status"] if bundle["budget"] else "не запрошен")
-        literal("A21", "OTS: прогноз контактов")
-        literal("A22", "LTS: прогноз контактов")
-        metric(summary, "B21", bundle["result"].get("ots"))
-        metric(summary, "B22", bundle["result"].get("lts"))
+        literal("A21", "OTS: контакты за расчётный период")
+        literal("A22", "LTS: контакты за расчётный период")
+        # City OTS/LTS arrive in thousands; the saved contacts equal the raw value times 1000, once.
+        contacts = bundle["contacts"]
+        for ref, key in (("B21", "ots"), ("B22", "lts")):
+            raw = result.get(key)
+            if raw is None:
+                metric(summary, ref, None)
+            else:
+                require(result.get("contact_units") == "thousands" and contacts.get("factor") == 1000,
+                        "city contacts must be converted from Planning thousands")
+                expected_contacts = Decimal(str(raw)) * 1000
+                require(Decimal(str(contacts[key])) == expected_contacts, "bundle contact conversion mismatch")
+                metric(summary, ref, float(expected_contacts))
         literal("B23", {"complete": "полный", "screened": "отобранная часть", "partial": "неполная выгрузка"}[bundle["summary"]["inventory_coverage"]])
         literal("B24", "\n".join(bundle["limitations"]))
         literal("B25", bundle["summary"]["stop_reason"])
+        planned = bundle["brief"].get("planned_period")
+        literal("B26", f"{planned['dateFrom']} – {planned['dateTo']}" if planned else "не задан")
+        literal("B27", f"оценка по историческому аналогу: {planned['basis']}" if planned else "расчёт за исторический период")
+        literal("B28", "Planning: тысячи; в файле × 1000 = контакты" if contacts.get("factor") else "нет OTS/LTS в расчёте")
+        literal("B29", f"{bundle['campaign']['id']}, версия {bundle['campaign']['version']}")
+        units_recorded = bundle["summary"].get("units_recorded")
+        if units_recorded is None:
+            literal("B30", "n.a.")
+        else:
+            close(summary.get("B30", {}).get("value"), units_recorded, "recorded API units mismatch")
         close(summary["B7"]["value"], len(ids), "summary surface count mismatch")
-        close(summary["B8"]["value"], bundle["result"]["reach_fraction"], "campaign Reach mismatch")
-        close(summary["B9"]["value"], bundle["result"]["universe"], "campaign Universe mismatch")
-        close(summary["B10"]["value"], bundle["result"]["reach_fraction"] * bundle["result"]["universe"], "derived people mismatch")
-        require(summary["B10"]["formula"] == "B8*B9", "people formula is not derived from campaign Universe")
+        close(summary["B8"]["value"], result["reach_fraction"], "city Reach mismatch")
+        close(summary["B9"]["value"], result["universe"], "city Universe mismatch")
+        if result.get("reach_people") is not None:
+            literal("A10", "Охват 1+: люди (reach1 Planning)")
+            require(summary["B10"]["formula"] is None, "Planning reach1 must be stored literally, not recomputed")
+            close(summary["B10"]["value"], result["reach_people"], "Planning reach1 people mismatch")
+        else:
+            literal("A10", f"Охват {frequency}+: люди, расчётно (Reach × Universe)")
+            close(summary["B10"]["value"], result["reach_fraction"] * result["universe"], "derived people mismatch")
+            require(summary["B10"]["formula"] == "B8*B9", "people formula is not derived from the city Universe")
         require(summary["B13"]["value"] == f"{len(bundle['map']['mapped_ids'])} / {len(ids)}", "map coverage disclosure mismatch")
         expected_hashes = Counter(panel["sha256"] for panel in bundle["map"]["panels"])
         embedded_hashes = Counter()
