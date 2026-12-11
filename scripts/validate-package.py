@@ -34,7 +34,16 @@ assert entry["source"] == {"source": "local", "path": "./plugins/meter"}
 assert entry["policy"] == {"installation": "AVAILABLE", "authentication": "ON_INSTALL"}
 openai_manifest = json.loads((root / "plugins/meter/.codex-plugin/plugin.json").read_text())
 assert openai_manifest["version"] == manifest["version"]
-assert openai_manifest["interface"]["capabilities"] == ["Read"]
+catalog = json.loads((root / "skills/meter/references/planning-operations.json").read_text())
+operations = catalog["operations"]
+effects = {op["tool"]: op["effect"] for op in operations}
+effects[catalog["status_tool"]["tool"]] = catalog["status_tool"]["effect"]
+assert len(effects) == len(operations) + 1, "duplicate tool names in the operation catalog"
+assert set(effects.values()) <= set(catalog["effects"]), "operation effect without a documented meaning"
+# Write capability is declared exactly when the catalog contains a non-read operation.
+capabilities = openai_manifest["interface"]["capabilities"]
+assert "Read" in capabilities
+assert ("Write" in capabilities) == any(e != "read" for e in effects.values()), capabilities
 assert openai_manifest["mcpServers"] == "./.mcp.json"
 interface = openai_manifest["interface"]
 assert interface["developerName"] == "METER"
@@ -47,9 +56,19 @@ for field in ("logo", "composerIcon"):
     image = root / "plugins/meter" / interface[field]
     assert image.is_file() and image.stat().st_size <= 5 * 1024 * 1024, field
 submission = json.loads((root / "chatgpt-app-submission.json").read_text())
-assert len(submission["tools"]) == 16
-assert len(submission["test_cases"]) == 5
-assert len(submission["negative_test_cases"]) == 3
+# Submission tools are the catalog tools with the client prefix; annotations follow the effect rule.
+assert set(submission["tools"]) == {"meter-" + name for name in effects}, "submission tools differ from the catalog"
+for name, effect in effects.items():
+    hints = submission["tools"]["meter-" + name]["annotations"]
+    assert hints == {"readOnlyHint": effect == "read", "destructiveHint": effect in ("destructive", "external"),
+                     "openWorldHint": effect == "external"}, (name, effect, hints)
+assert submission["test_cases"] and submission["negative_test_cases"]
+routing = (root / "skills/meter/references/api-routing.md").read_text()
+missing = [name for name in effects if f"`{name}`" not in routing]
+assert not missing, ("api-routing.md does not route", missing)
+retired = re.compile(r"\bmeter_(?:calc_2media|collect_surfaces|mock_campaign|new_ots\w*|ots_reach\w*|ots_report|query_surfaces|statistic_profile_rate|universe)\b")
+for case in submission["test_cases"] + submission["negative_test_cases"]:
+    assert not retired.search(json.dumps(case)), ("retired v4 tool in review case", case["description"])
 cases = openai_manifest["extensions"]["com.openai"]["review"]["test_cases"]
 for key, source in (("positive", "test_cases"), ("negative", "negative_test_cases")):
     assert len(cases[key]) == len(submission[source])
@@ -65,7 +84,9 @@ for tool in submission["tools"].values():
     assert set(tool["justifications"]) == {"read_only_justification", "open_world_justification", "destructive_justification"}
 for case in submission["test_cases"]:
     assert all(name.strip() in submission["tools"] for name in case["tools_triggered"].split(","))
+for case in submission["negative_test_cases"]:
+    assert case["tools_triggered"] is None or all(name.strip() in submission["tools"] for name in case["tools_triggered"].split(","))
 skill = (root / "skills/meter/SKILL.md").read_text()
 assert skill.startswith("---\nname: meter\n")
 assert "description:" in skill.split("---", 2)[1]
-print("PASS: manifests, HTTPS-only MCP configuration, component boundaries, skill frontmatter and all Markdown references")
+print("PASS: manifests, HTTPS-only MCP configuration, catalog/submission/annotation consistency, component boundaries, skill frontmatter and all Markdown references")

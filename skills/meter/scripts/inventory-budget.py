@@ -17,7 +17,11 @@ DIGITAL_TYPE = re.compile(r"\b(?:led|digital|dooh)\b|цифров|светоди
 AMBIGUOUS_TYPE = re.compile(r"media\s*facade|медиафасад", re.I)
 BLOCKED = re.compile(r"\b(?:dismantled|inactive|removed)\b|демонтирован\w*|неактив\w*", re.I)
 NEGATED = re.compile(r"\b(?:not\s+(?:dismantled|inactive|removed)|не\s+демонтирован\w*)", re.I)
-CONTROL_FIELDS = {"chrono", "blockSize", "outputsInBlock", "impressions", "broadcast", "creatives", "broadcastRequest"}
+# Always-present caveats; callers that already state them select the others by membership, not position.
+GENERAL_LIMITATIONS = ("Availability is unconfirmed; price provenance is client-reported.",
+                       "Totals cover only the listed components; ranges are model scenarios, not statistical confidence intervals.")
+# METER Planning publishes only the spot duration as a digital schedule control.
+CONTROL_FIELDS = {"spotDuration"}
 
 
 class ModelError(ValueError):
@@ -97,7 +101,7 @@ def normalize(records, overrides, dimension_unit):
         flags, type_classes, values = set(), set(), defaultdict(set)
         blocked = False
         for source in sources:
-            for name in ("isDigital", "is_digital"):
+            for name in ("digital", "isDigital", "is_digital"):
                 if source.get(name) is not None:
                     try:
                         flags.add(flag(source[name]))
@@ -120,7 +124,7 @@ def normalize(records, overrides, dimension_unit):
                 blocked |= bool(BLOCKED.search(remainder))
                 if message.strip():
                     warnings.append(message.strip())
-            for field in ("city", "cntry", "address", "type", "supplierId", "side", "dimension", "lat", "lng"):
+            for field in ("city", "cntry", "gid", "address", "type", "owner", "side", "dimension", "lat", "lng"):
                 value = source.get(field)
                 if value is not None and value != "":
                     if field == "dimension":
@@ -164,7 +168,8 @@ def normalize(records, overrides, dimension_unit):
         if media_class == "unknown":
             review.append("unknown_media_classification")
         metadata = {field: next((s[field] for s in sources if s.get(field) is not None and s.get(field) != ""), None)
-                    for field in ("city", "country", "cntry", "address", "type", "supplierId", "side", "dimension", "lat", "lng")}
+                    for field in ("city", "country", "cntry", "gid", "address", "type", "owner", "side", "dimension", "lat", "lng",
+                                  "legend", "media", "monitored")}
         size = dimensions(metadata["dimension"])
         source_units = {str(s["dimension_unit"]).strip().lower() for s in sources if s.get("dimension_unit")}
         row_unit = dimension_unit if not source_units else "m" if source_units == {"m"} else "unknown"
@@ -222,12 +227,19 @@ def calculate(model):
     check(model["schema_version"] == 1 and type(model["schema_version"]) is int, "schema_version must be 1")
     source_reference = text(model.get("inventory_source_reference"), "inventory_source_reference")
     model_reference = text(model.get("model_source_reference"), "model_source_reference")
-    rows = normalize(model["records"], model.get("classification_overrides", []), model["dimension_unit"])
+    records = model["records"]
+    code = model.get("inventory_country_code")
+    if code is not None:
+        # Planning surface responses carry the country once (countryCode), not on each row.
+        check(isinstance(code, str) and re.fullmatch(r"[A-Z]{2}", code), "inventory_country_code must be an ISO code")
+        check(isinstance(records, list), "records must be a list")
+        records = [{**r, "cntry": code} if isinstance(r, dict) and not r.get("cntry") else r for r in records]
+    rows = normalize(records, model.get("classification_overrides", []), model["dimension_unit"])
     campaign = model["campaign"]
     parameters = campaign["parameters"]
     check(isinstance(parameters, dict) and "surfaces" not in parameters, "campaign.parameters must exclude surfaces")
     text(parameters.get("city"), "campaign city")
-    start, end = (date.fromisoformat(text(parameters.get(k), k)) for k in ("periodFrom", "periodTo"))
+    start, end = (date.fromisoformat(text(parameters.get(k), k)) for k in ("dateFrom", "dateTo"))
     check(start <= end, "campaign date range is reversed")
     currency = campaign["currency"]
     check(isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency), "invalid currency")
@@ -279,11 +291,9 @@ def calculate(model):
         if rule["component"] == "media" and rule["unit"] == "campaign":
             check((valid_from, valid_to) == (start, end), "campaign package price must match the exact period")
         if match["media_class"] == "digital" and rule["component"] == "media":
-            check({"chrono", "blockSize", "outputsInBlock"} <= parameters.keys(), "digital pricing requires explicit campaign schedule")
+            check("spotDuration" in parameters, "digital pricing requires an explicit spotDuration")
             check(json.dumps(rule.get("priced_controls"), sort_keys=True, allow_nan=False) == json.dumps(controls, sort_keys=True, allow_nan=False),
                   "digital quote/model schedule differs from campaign")
-            check("broadcastRequest" not in parameters or type(parameters["broadcastRequest"]) is int and parameters["broadcastRequest"] == 1,
-                  "capacity mode cannot price a purchased digital campaign")
         if rule["unit"] in ("surface_month", "m2_month"):
             check(rule.get("proration") == "calendar_days", "monthly pricing requires explicit calendar_days proration")
         rules.append((rule, amounts(rule["amounts"], rule["status"])))
@@ -394,8 +404,9 @@ def calculate(model):
         "known_subtotal": {k: money(v) for k, v in subtotal.items()},
         "total": {k: money(v) for k, v in subtotal.items()} if complete else None,
         "ledger_cost": ledger_cost,
-        "limitations": ["Availability is unconfirmed; price provenance is client-reported.",
-                         "Totals cover only the listed components; ranges are model scenarios, not statistical confidence intervals."],
+        "limitations": list(GENERAL_LIMITATIONS)
+                       + (["METER Planning publishes no DOOH slot, share-of-voice or loop controls; a digital price is matched only to spotDuration."]
+                          if any(i.get("priced_controls") for i in line_items) else []),
     }
 
 

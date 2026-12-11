@@ -18,14 +18,18 @@ const wb = result.workbook;
 const data = result.data;
 const summary = wb.worksheets.getItem('Карта и итог');
 assert.equal(summary.getRange('B8').values[0][0], data.result.reach_fraction);
-assert.equal(summary.getRange('B21').values[0][0], data.result.ots ?? 'n.a.');
-assert.equal(summary.getRange('B22').values[0][0], data.result.lts ?? 'n.a.');
+// City OTS/LTS arrive in thousands; the file holds contacts converted once by prepare-export.
+assert.equal(summary.getRange('B21').values[0][0], data.contacts.ots ?? 'n.a.');
+assert.equal(summary.getRange('B22').values[0][0], data.contacts.lts ?? 'n.a.');
+if (data.result.ots != null) assert.equal(data.contacts.ots, Math.round(data.result.ots * 1000 * 1e6) / 1e6);
 assert.equal(summary.getRange('B24').values[0][0], data.limitations.join('\n'));
 assert.equal(summary.getRange('B25').values[0][0], data.summary.stop_reason);
 const addresses = wb.worksheets.getItem('Адресная программа');
 for (const [i, row] of data.rows.entries()) {
+  // Per-surface values are written as given; an unverified scale is never multiplied.
   assert.equal(addresses.getRange(`M${i + 6}`).values[0][0], row.metrics?.ots ?? 'n.a.');
   assert.equal(addresses.getRange(`N${i + 6}`).values[0][0], row.metrics?.lts ?? 'n.a.');
+  assert.equal(addresses.getRange(`B${i + 6}`).values[0][0], String(row.id));
 }
 const verifySaved = file => {
   const checked = spawnSync(python, ['-B', verifier, bundle, file], { encoding: 'utf8' });

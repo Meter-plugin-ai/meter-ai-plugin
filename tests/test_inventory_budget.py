@@ -26,13 +26,12 @@ def fixture():
     return {
         "schema_version": 1, "inventory_source_reference": "inventory.json", "model_source_reference": "budget-model.json", "dimension_unit": "m",
         "campaign": {"currency": "UZS", "parameters": {
-            "city": "Ташкент", "periodFrom": "2026-08-01", "periodTo": "2026-08-31",
-            "audience": {"age_from": 18, "age_to": 55, "gender": "all", "income": "bc"},
-            "blockSize": 0, "chrono": 10, "outputsInBlock": 1, "byDays": False,
-            "impressions": [-1], "normalizeCoeff": 0.3, "reachModel": "nbd-dirichlet",
+            "country": "UZ", "city": "tashkent", "dateFrom": "2026-08-01", "dateTo": "2026-08-31",
+            "audience": {"gender": "all", "income": ["B", "C"], "ageFrom": 18, "ageTo": 55},
+            "spotDuration": 10, "otsVersion": 2, "reachModel": None,
         }},
         "records": [
-            {"id": 1, "isDigital": 0, "type": "Billboard", "dimension": "3x6", "lat": 41.3, "lng": 69.2, "description": "not dismantled"},
+            {"id": 1, "digital": False, "type": "Billboard", "dimension": "3x6", "lat": 41.3, "lng": 69.2, "description": "not dismantled"},
             {"id": 2, "is_digital": "false", "type": "Billboard", "dimension": "3х6", "lat": None, "lng": None},
         ],
         "selected_ids": [1, 2], "required_components": ["media"],
@@ -114,7 +113,7 @@ class InventoryBudgetTests(unittest.TestCase):
         model["classification_overrides"] = [{"id": 1, "media_class": "static", "source_reference": "surface-card.json", "reason": "Sourced confirmation of printed static face"}]
         output = budget.calculate(model)
         self.assertTrue(output["rows"][0]["planning_eligible"])
-        self.assertEqual(output["rows"][0]["source_records"][0]["isDigital"], 0)
+        self.assertIs(output["rows"][0]["source_records"][0]["digital"], False)
         self.assertIn("classification_resolved", " ".join(output["rows"][0]["warnings"]))
 
     def test_classification_override_does_not_erase_dismantled_or_format_conflicts(self):
@@ -145,7 +144,7 @@ class InventoryBudgetTests(unittest.TestCase):
         from decimal import Decimal
         self.assertEqual(budget.month_quantity(date(2024, 2, 1), date(2024, 2, 29)), Decimal(1))
         model = fixture()
-        model["campaign"]["parameters"].update(periodFrom="2026-08-15", periodTo="2026-08-31")
+        model["campaign"]["parameters"].update(dateFrom="2026-08-15", dateTo="2026-08-31")
         rule = model["price_rules"][0]
         rule["amounts"] = dict.fromkeys(("low", "base", "high"), "310")
         self.assertEqual(budget.calculate(model)["total"]["base"], "340.00")
@@ -204,7 +203,7 @@ class InventoryBudgetTests(unittest.TestCase):
 
     def test_digital_prices_require_matching_paid_schedule_and_never_use_static_rate(self):
         model = fixture()
-        model["records"][0].update(isDigital=1, type="LED")
+        model["records"][0].update(digital=True, type="LED")
         model["selected_ids"] = [1]
         self.assertFalse(budget.calculate(model)["budget_complete"])
         rule = model["price_rules"][0]
@@ -212,16 +211,18 @@ class InventoryBudgetTests(unittest.TestCase):
         with self.assertRaises(budget.ModelError):
             budget.calculate(model)
         p = model["campaign"]["parameters"]
-        p.update(blockSize=120, broadcastRequest=1)
-        rule["priced_controls"] = {k: p[k] for k in budget.CONTROL_FIELDS & p.keys()}
-        self.assertTrue(budget.calculate(model)["budget_complete"])
-        p["broadcastRequest"] = 0
-        rule["priced_controls"]["broadcastRequest"] = 0
+        rule["priced_controls"] = {"spotDuration": p["spotDuration"]}
+        output = budget.calculate(model)
+        self.assertTrue(output["budget_complete"])
+        self.assertTrue(any("spotDuration" in item for item in output["limitations"]))
+        rule["priced_controls"] = {"spotDuration": 15}
         with self.assertRaises(budget.ModelError):
             budget.calculate(model)
-        p["broadcastRequest"] = 1
-        rule["priced_controls"]["broadcastRequest"] = 1
-        rule["priced_controls"]["outputsInBlock"] = 2
+        rule["priced_controls"] = {"spotDuration": 10, "blockSize": 120}  # retired v4 schedule fields
+        with self.assertRaises(budget.ModelError):
+            budget.calculate(model)
+        rule["priced_controls"] = {"spotDuration": 10}
+        p.pop("spotDuration")
         with self.assertRaises(budget.ModelError):
             budget.calculate(model)
 
@@ -266,15 +267,16 @@ class InventoryBudgetTests(unittest.TestCase):
         model = fixture()
         cost = budget.calculate(model)["ledger_cost"]
         parameters = model["campaign"]["parameters"]
-        campaign = {"schema_version": 1, "brief": {
-            "country": "Uzbekistan", "tool": "meter_ots_reach", "parameters": parameters,
-            "objective": {"metric": "campaign_reach_n_plus", "frequency": 5}, "budget_mode": "estimate",
+        campaign = {"schema_version": 2, "brief": {
+            "parameters": parameters,
+            "objective": {"metric": "city_reach_n_plus", "frequency": 5, "contact_basis": "ots"}, "budget_mode": "estimate",
             "constraints": {"max_surfaces": 80, "budget_limit": None, "currency": "UZS", "required_ids": [], "excluded_ids": []}},
             "inventory": {"eligible_ids": [1, 2], "coverage": "screened", "source_reference": "inventory.json"},
             "search": {"evaluation_limit": 40, "stop_reason": None}, "scenarios": [{
-                "name": "program", "tool": "meter_ots_reach", "request": {**parameters, "surfaces": [1, 2]},
+                "name": "program", "request": {**parameters, "surfaceIds": [1, 2]},
                 "purpose": "search", "status": "ok", "cost": cost,
-                "result": {"scope": "campaign", "frequency": 5, "reach_fraction": 0.4, "universe": 1000,
+                "campaign": {"id": "3f6c1e2a-8a0b-4c8e-9d7f-1b2c3d4e5f60", "version": 3},
+                "result": {"scope": "city", "frequency": 5, "contact_basis": "ots", "reach_fraction": 0.4, "universe": 1000,
                            "calculated_at": "2026-10-07T10:00:00+05:00", "source_reference": "synthetic-result.json"}}]}
         self.assertEqual(ledger.summarize(campaign)["best"]["cost"]["amount"], 240)
         cost["surface_ids"] = [1]
@@ -282,7 +284,7 @@ class InventoryBudgetTests(unittest.TestCase):
             ledger.summarize(campaign)
         cost["surface_ids"] = [1, 2]
         cost["campaign_parameters"] = deepcopy(parameters)
-        cost["campaign_parameters"]["chrono"] = 20
+        cost["campaign_parameters"]["spotDuration"] = 20
         with self.assertRaises(ledger.LedgerError):
             ledger.summarize(campaign)
 

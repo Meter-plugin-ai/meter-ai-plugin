@@ -1,74 +1,80 @@
-# METER API v4 routing
+# METER Planning tool routing
 
-## Country and methodology
+The connection exposes `meter_status` and the METER Planning tools below. Their argument and result schemas come from the connected server; this table records what each step costs and changes. Directory tools take the country explicitly: `country` for the city list and campaign creation, `countryCode` (one of the connection's countries) for Universe, points of sale, facets and surface tools. Campaign tools take only `campaignId` and the city ID. The same data is kept machine-readable in [planning-operations.json](planning-operations.json).
 
-Read [country coverage](country-coverage.md) before choosing the combined campaign OTS/Reach tool. The dated 24-country recommendations choose `meter_new_ots_reach` for Italy/IT and Morocco/MA and `meter_ots_reach` for the other 22 countries when no method was requested. Four countries (UZ, KZ, AE, QA) have verified examples for both methods and retain legacy as the reference default. Preserve an explicitly requested method, disclose whether its country/method pair was verified, and report the actual response; the table is advisory and does not block explicit calls or grant access.
+`meter_status` (read, 0 units) reports whether the connection is ready, with its countries and features. A ready status does not prove that a particular calculation will succeed.
 
-Unlisted countries remain unverified. If no current evidence or explicit method is available, legacy may be used as an initial probe with that limitation disclosed; it is not confirmed coverage. Use the actual localized city string from inventory: an alias does not translate or canonicalize an API city input. The audit covers combined campaign OTS/Reach only, not Universe, per-surface, broadcast, profile, low-level New OTS or export operations.
+## Tools
 
-## Inventory and setup
+Units come from the API-key owner team's allowance, shared by all users of this connection: every call spends the same 5-hour and 7-day windows. A rejected or failed call spends nothing, except an export that has already started and a paid check that already ran: saving a city roster with `meter_planning_leg_put` first resolves the submitted IDs (1 unit per 100 unique IDs), reported as `verificationUnits` on success or `unitsSpent` on a refusal. Count those units in the ledger. Effects: **read** saves nothing; **write** creates or saves campaign state or results; **destructive** replaces, resets or deletes saved state; **external** starts an irreversible delivery outside METER.
 
-- `meter_query_surfaces`: send `countryCode` alone for country-wide inventory or add a real surface `id` or exact inventory `city`; description and address require a city or ID. For pagination and generic access-denied errors, follow [inventory-requests.md](inventory-requests.md).
-- `meter_collect_surfaces`: select and rank surfaces under audience, geography, and campaign constraints. Supply `countryCode` plus the exact inventory `city` or a nonempty `filters.surfaces` list of authorized IDs. Country alone does not constrain selection; follow [inventory-requests.md](inventory-requests.md).
-- `meter_universe`: calculate the projected audience Universe for filters before interpreting ratings or reach.
+| Tool | Planning method | Units | Effect | Requires | Feature | Use |
+| --- | --- | --- | --- | --- | --- | --- |
+| `meter_planning_me` | `GET /me` | 0 | read | — | — | Effective countries and features of the connection after the plugin's own access filter |
+| `meter_planning_limits` | `GET /limits` | 0 | read | — | — | Shared team API windows (5 hours and 7 days): limit, used, remaining, reset |
+| `meter_planning_countries` | `GET /countries` | 0 | read | — | — | Countries available to you |
+| `meter_planning_cities` | `GET /countries/{country}/cities` | 0 | read | `country` | — | Canonical city IDs with available OTS versions and reach models |
+| `meter_planning_universe` | `POST /cities/{city}/universe` | 0 | read | `countryCode` | — | Audience size of one city for gender, income and age |
+| `meter_planning_pois` | `GET /cities/{city}/pois` | 0 | read | `countryCode` | conversion | Points of sale measurable for conversion |
+| `meter_planning_facets` | `GET /cities/{city}/facets` | 0 | read | `countryCode` | — | Filter values and counts of sellable inventory in one city |
+| `meter_planning_surfaces_geo` | `GET /cities/{city}/surfaces/geo` | 1 | read | `countryCode` | — | All sellable surfaces of one city in one response |
+| `meter_planning_surfaces_query` | `POST /cities/{city}/surfaces/query` | 1 | read | `countryCode` | — | Filtered, sorted inventory page (page from 1, pageSize up to 500); 1 unit per page |
+| `meter_planning_surfaces_resolve` | `POST /surfaces/resolve` | 1 per 100 IDs | read | `countryCode` | — | Surface rows for up to 5000 METER IDs, plus missing IDs |
+| `meter_planning_campaigns_list` | `GET /campaigns` | 0 | read | — | — | Campaigns visible to you in the plugin (page from 1, pageSize up to 200) |
+| `meter_planning_campaign_create` | `POST /campaigns` | 0 | write | `country` | — | Creates an empty draft campaign in METER Planning |
+| `meter_planning_campaign_get` | `GET /campaigns/{campaignId}` | 0 | read | — | — | Campaign settings, cities, version and saved results |
+| `meter_planning_campaign_update` | `PATCH /campaigns/{campaignId}` | 0 | destructive | edit token, version, confirmation for a country change | — | Changes name, dates, whole audience, spot duration or country; resets affected results; a country change removes all cities |
+| `meter_planning_campaign_delete` | `DELETE /campaigns/{campaignId}` | 0 | destructive | edit token, confirmation | — | Deletes a campaign you created |
+| `meter_planning_campaign_duplicate` | `POST /campaigns/{campaignId}/duplicate` | 0 | write | — | — | Creates a copy with results; you become its owner |
+| `meter_planning_leg_put` | `PUT /campaigns/{campaignId}/legs/{city}` | 0 + 1 per 100 unique IDs (verification) | destructive | edit token, version | — | Adds a city or replaces its surface IDs; resets that city's results. Saving is free, but the IDs are first resolved: 1 unit per 100 unique IDs, reported as verificationUnits (or unitsSpent on a later refusal) |
+| `meter_planning_leg_update` | `PATCH /campaigns/{campaignId}/legs/{city}` | 0 | destructive | edit token, version | ots_switch, ots_model_switch (conditional) | Changes the city's OTS version and/or reach model; resets that city's results when the value changes |
+| `meter_planning_leg_delete` | `DELETE /campaigns/{campaignId}/legs/{city}` | 0 | destructive | edit token, version, confirmation | — | Removes a city from the campaign |
+| `meter_planning_lock_acquire` | `POST /campaigns/{campaignId}/lock` | 0 | write | own edit token to renew, confirmation for a takeover | — | Acquires the 10-minute edit lock and returns editToken; renew your own lock with that editToken (without it the server treats you as another holder) |
+| `meter_planning_lock_release` | `DELETE /campaigns/{campaignId}/lock` | 0 | write | own edit token | — | Releases your edit lock; requires the editToken from meter_planning_lock_acquire |
+| `meter_planning_campaign_calculate` | `POST /campaigns/{campaignId}/calculate` | 1 per city | write | — | long_period, year_period, full_history (conditional) | Calculates and saves all cities atomically; 1 unit per city |
+| `meter_planning_leg_calculate` | `POST /campaigns/{campaignId}/legs/{city}/calculate` | 1 | write | — | long_period, year_period, full_history (conditional) | Calculates and saves one city |
+| `meter_planning_leg_generate` | `POST /campaigns/{campaignId}/legs/{city}/generate` | 1 | read | — | generate; long_period, year_period, full_history (conditional) | Suggests surfaces for the campaign's period and audience; saves nothing |
+| `meter_planning_leg_boost` | `POST /campaigns/{campaignId}/legs/{city}/boost` | 1 | read | — | long_period, year_period, full_history (conditional) | Suggests and measures a stronger set of the same size; saves nothing |
+| `meter_planning_leg_conversion` | `POST /campaigns/{campaignId}/legs/{city}/conversion` | 1 | write | — | conversion | Measures conversion to chosen points of sale and saves it in the city; opens 14 days after dateTo |
+| `meter_planning_leg_segments` | `POST /campaigns/{campaignId}/legs/{city}/segments` | 1 | external | confirmation | segments; segments_email (conditional) | Starts an external export of the reached audience as a mobile-device-ID segment to the confirmed ad account or email; an unknown delivery (segment_delivery_unknown) is checked with the recipient, never resent automatically |
 
-Preserve source warnings such as `демонтирован` (dismantled), unavailable or inactive in every selection and result table that includes the surface, including later campaign and per-surface answers. A returned record is not confirmation that placement is available. When a request selects up to three records, label it as a limited sample and disclose pagination/coverage limits; do not present it as complete city inventory.
+A "conditional" feature is needed only for some inputs: a period over 32 days needs `long_period` (up to 90 days) or `year_period` (up to 366 days), a start date older than 13 months needs `full_history`, a non-default OTS version or reach model needs `ots_switch` or `ots_model_switch`, and an email recipient needs `segments_email`. `meter_planning_me` lists the features of this connection.
 
-## Campaign inputs and assumptions
+## Typical sequences
 
-Use the current tool schema and the user's actual city, period, audience and discovered surface IDs. Preserve user-supplied controls. When controls are omitted, either ask for inputs that materially affect the requested decision or explicitly disclose the reference assumptions before reporting the calculation: `blockSize: 0`, `byDays: false`, `chrono: 10`, `outputsInBlock: 1`, `impressions: [-1]`, normalization `0.3`, and legacy `reachModel: nbd-dirichlet` where supported. These are a reference campaign setup, not verified API defaults. Use the sentinel only where the selected tool supports it.
+- **Inventory:** `meter_planning_countries` → `meter_planning_cities` (canonical city IDs, OTS versions, reach models) → `meter_planning_facets` (free counts) → `meter_planning_surfaces_query` (one unit per page) or `meter_planning_surfaces_geo` (one unit for the whole city). Validate an imported ID list with `meter_planning_surfaces_resolve`.
+- **Universe:** `meter_planning_universe` for one city and audience; it has no period and is not campaign Reach.
+- **New calculation:** `meter_planning_campaign_create` → `meter_planning_lock_acquire` (returns `editToken`) → `meter_planning_campaign_update` (period, audience, spot duration) → `meter_planning_leg_put` per city (1–200 surface IDs, saved in the given order; ID verification costs 1 unit per 100 unique IDs) → optional `meter_planning_leg_update` for a non-default OTS version or reach model → `meter_planning_campaign_calculate` (1 unit per city) or `meter_planning_leg_calculate` → `meter_planning_campaign_get` to read back the saved result → `meter_planning_lock_release`.
+- **Suggestions:** `meter_planning_leg_generate` and `meter_planning_leg_boost` suggest surfaces and save nothing. To accept a suggestion, save its IDs with `meter_planning_leg_put` and calculate again.
+- **Existing campaign:** `meter_planning_campaigns_list` → `meter_planning_campaign_get`. Reading costs no units and never recalculates.
 
-Keep the same complete surface set, audience, dates and campaign controls for campaign totals, per-surface breakdowns and methodology comparisons. Carry the agreed setup across turns. If inputs differ, disclose that difference before comparing results. Do not attribute a difference to one control without an isolated comparison.
+## Consent, versions and locks
 
-## New OTS calculations
+- Read tools need no confirmation. Create, duplicate and calculate only when the user asked for that step in this conversation. Replacing or deleting state (destructive tools) needs the user's explicit request for that change.
+- Campaign and city changes carry the campaign `version` from the latest response (campaign deletion needs only the lock and confirmation); a stale version fails without changing anything. Re-read the campaign, show the user what changed and ask again before retrying with the new version.
+- Destructive campaign and city changes need the edit token returned by `meter_planning_lock_acquire`. The lock lasts 10 minutes; renew it during long edits by calling `meter_planning_lock_acquire` again with your `editToken`, and release it with `meter_planning_lock_release` and the same `editToken`. The server recognises the holder only by that token: without it, renewing or releasing your own lock fails with `lock_held`. Retry with your token; never propose a takeover of your own lock. Calculation, suggestions and conversion do not need the lock.
+- Deleting a campaign or a city, changing a campaign's country (which removes all its cities), taking over another user's lock and exporting a segment need a second, explicit confirmation: the first call fails with `confirmation_required` and returns `confirmation` (`confirmationToken`, `expiresAt`, single use, a `preview` of the effect). Show the preview, and only after the user confirms that exact effect call again with the same arguments plus `confirmationToken`. An expired or changed confirmation fails with `confirmation_invalid` or `confirmation_mismatch`: ask again.
+- `meter_planning_leg_segments` exports the reached audience as mobile-device IDs to an advertising account or email. It always needs the user's confirmation of the city, segment type, recipient and expected size, and it is never retried. When delivery is uncertain the call fails with `segment_delivery_unknown`: ask the user to check delivery with the recipient and do not send again automatically. A later confirmation for the same campaign city then lists them in `confirmation.unresolvedExports` and `confirmation.preview.previousExports`; present them and require a new explicit decision before any new export.
+- Edit tokens and confirmation tokens are short-lived tool arguments. Never store them in ledgers, exports or answers.
+- When a change returns an unknown outcome, read the campaign with `meter_planning_campaign_get` before doing anything else.
 
-- New OTS is a newer methodology with limited geographic coverage. Do not assume inventory availability implies New OTS coverage.
-- `meter_new_ots`: low-level broad New OTS calculation returning OTS/LTS/Rating/Universe and related metrics. It is not the default campaign reach route.
-- `meter_new_ots_reach`: campaign OTS, reach, and impressions using the new methodology.
-- `meter_new_ots_reach_by_surface`: reach and impressions split by surface.
-- `meter_new_ots_profile_rate`: media metrics split by surface and audience profile.
-- `meter_new_ots_reach_with_broadcast`: broadcast-aware calculation with two modes:
-  - `broadcastRequest=0` (default): capacity mode; construction metric with SOV fixed to 1.0.
-  - `broadcastRequest=1`: campaign mode; client SOV is active and `chrono`, `outputsInBlock`, and `blockSize` affect the result.
+## Retired v4 tools
 
-Do not infer campaign mode only because broadcast fields are populated; the `broadcastRequest` flag selects it. `impressionsRequest` is currently diagnostic/reserved and should not be described as affecting the returned media metrics.
+The earlier METER v4 tools are no longer offered. A call to one of their names fails with `tool_migrated` and lists replacements; use the replacement instead of retrying.
 
-## Legacy OTS calculations
-
-Legacy OTS has verified combined OTS/Reach examples in 22 countries and is their reference default when no method is requested. Italy/IT and Morocco/MA default to New OTS because their audited legacy examples returned zero metrics. Follow [country coverage](country-coverage.md) rather than assuming legacy works everywhere.
-
-- `meter_ots_reach`: campaign OTS and reach using the legacy methodology.
-- `meter_ots_reach_by_surface`: legacy reach and impressions split by surface.
-- `meter_ots_reach_with_broadcast`: legacy broadcast-aware calculation.
-- `meter_statistic_profile_rate`: legacy audience profile calculation.
-- `meter_ots_report`: legacy OTS-only reporting workflow.
-
-The five legacy tools `meter_ots_reach`, `meter_ots_reach_by_surface`, `meter_ots_reach_with_broadcast`, `meter_ots_report`, and `meter_statistic_profile_rate` require an explicit, nonblank `audience.gender`. Use `all` only when the requested audience is all genders. Preserve any requested targeted value; do not infer an undocumented enum or silently inject `all`. If a targeted value is uncertain, resolve it from the current contract or ask for clarification. Keep the requested age and income filters; for all income groups use `abc`.
-
-An invalid-parameter error requires correcting the same legacy tool request while retaining its methodology, audience, dates, surfaces and campaign controls. Do not recover with New OTS or `meter_mock_campaign`. New OTS statistics passed to mock-campaign with an NBD-Dirichlet reach model remain derived from New OTS; that step does not turn them into legacy OTS. If the corrected legacy request still fails, report the failure rather than inventing a legacy result. A zero result or empty response echo alone does not justify switching methodology.
-
-Important field differences:
-
-| New OTS | Legacy OTS |
+| Retired tool | Replacement |
 | --- | --- |
-| top-level `ageFrom`, `ageTo`, `gender`, `income` | nested `audience.age_from`, `audience.age_to`, `audience.gender`, `audience.income` |
-| `normalize_coeff` | `normalizeCoeff` |
-| methodology selected by `/new-ots/ots-reach` | `reachModel: nbd-dirichlet` on `/ots-reach` |
+| `meter_query_surfaces` | `meter_planning_cities`, then `meter_planning_surfaces_query`, `meter_planning_surfaces_geo` or `meter_planning_facets` |
+| `meter_collect_surfaces` | `meter_planning_leg_generate` (feature `generate`) or `meter_planning_leg_boost` on a saved city |
+| `meter_universe` | `meter_planning_universe` |
+| `meter_ots_reach`, `meter_new_ots_reach`, `meter_new_ots`, `meter_ots_report` | a saved campaign calculated with `meter_planning_campaign_calculate` or `meter_planning_leg_calculate` |
+| `meter_ots_reach_by_surface`, `meter_new_ots_reach_by_surface` | per-surface values in the saved city result (scale not documented) |
+| `meter_ots_reach_with_broadcast`, `meter_new_ots_reach_with_broadcast` | none: METER Planning has no broadcast, share-of-voice or loop calculation |
+| `meter_statistic_profile_rate`, `meter_new_ots_profile_rate` | gender, income and age profile of the saved city result |
+| `meter_mock_campaign`, `meter_calc_2media` | none: there is no hypothetical or future campaign model and no spectrum combination |
 
-When New OTS returns `status: no_data` for an otherwise valid request, retry the equivalent legacy request once only when the brief permits legacy and the country guidance permits automatic fallback. **For Italy/IT and Morocco/MA, retain the unavailable New OTS result; do not automatically fall back to legacy, whose audited examples were zero.** An explicitly requested legacy calculation still remains a legacy calculation and may be attempted with its verification gap disclosed. For a legacy-verified country, preserve the setup in the permitted single retry. For an unlisted country, any permitted legacy probe remains unverified. Do not describe the New OTS endpoint as broken if legacy succeeds or silently mix results from the two methodologies.
-
-The normalized HTTP `400`, `ok: false`, `data.status: no_data` response is also an explicit missing-coverage signal. Preserve audience, surfaces, dates and campaign controls in any permitted fallback. Other HTTP errors, invalid parameters and zero metrics are not evidence of missing coverage and must not trigger this fallback. HTTP 200 with zero OTS, Universe and Reach is not confirmation of a working positive calculation; retain the actual zero result and its limitations instead of marking the geo verified.
-
-The API's echoed `request` object can be empty even when a calculation succeeds, so it is not a reliable record of submitted parameters. A `date` inside `statistic` can reflect response/calculation timing rather than the requested reporting period; retain the submitted period when labeling results.
-
-## Other calculations
-
-- `meter_mock_campaign`: modeled cumulative media metrics for a hypothetical campaign.
-- `meter_calc_2media`: combine two reach spectra.
-- `meter_collect_surfaces` can return inventory-ranking OTS from a different data path. A nonzero value there does not prove that New OTS supports the same geography or surface IDs.
+Earlier answers, ledgers and exports made with these tools are not comparable with Planning results; start a new comparison.
 
 ## Capability boundaries
 
-METER supports inventory planning and aggregate projected audience calculations. It does not buy or book advertising, take payments, or track identifiable private people. Explain these as unsupported METER capabilities, not problems caused by a missing card, expired campaign dates or missing inventory. Do not offer operator-site searches or another client mode as a METER booking workflow.
-
-The plugin has no methods for exporting phone numbers, individual device or movement histories, footfall, device-level data, dwell time, visits or movement flows. Do not offer those exports as an aggregate alternative. Modeling factors such as dwell time do not establish an export capability. A supported alternative is an OTS/Reach, Universe or audience-profile calculation under the account's existing access.
+METER supports inventory research, audience planning and saved planning campaigns. It does not buy or book advertising, take payments, sell API units or track identifiable people. Explain these as unsupported METER capabilities. The plugin has no phone-number, movement-history, footfall, dwell-time or visit exports; an audience segment export is a separate, explicitly confirmed delivery, never an alternative for those requests.

@@ -1,9 +1,9 @@
 {
   "name": "meter",
-  "version": "1.0.8",
+  "version": "2.0.0",
   "license": "AGPL-3.0-only",
   "privacyPolicyUrl": "https://meter.ad/privacy-policy",
-  "description": "Use an existing METER account to research OOH/DOOH inventory and calculate projected audience, OTS and Reach. Provides analytical planning only; no advertising placement, subscription purchase, upgrade or payment workflow.",
+  "description": "Use an existing METER account to research sellable OOH/DOOH inventory and calculate audience Universe and city OTS, LTS and Reach in saved METER Planning campaigns. Campaign changes and audience segment exports run only on explicit request; no advertising placement, subscription or unit purchase, upgrade or payment workflow.",
   "author": {
     "name": "METER",
     "url": "https://meter.ad"
@@ -16,6 +16,7 @@
     "media-planning",
     "audience",
     "reach",
-    "ots"
+    "ots",
+    "meter-planning"
   ]
 }

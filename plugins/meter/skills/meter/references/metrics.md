@@ -1,25 +1,23 @@
 # METER metric semantics
 
-Use these meanings and the selected response's units when interpreting API results.
+Use these meanings and units when interpreting METER Planning results. A city result belongs to one city, period, audience, spot duration, OTS version and reach model.
 
-- **OTS (Opportunity to See):** modeled/projected advertising contacts in a surface's visibility zone. Repeated contacts are included; OTS is not unique people or verified views.
-- **LTS (Likelihood to See):** modeled likelihood of visual contact. Factors can include distance, movement direction, speed and dwell time. This does not imply that the plugin exposes those underlying observations or exports them.
-- **Universe:** projected audience size for the selected geography, audience and calculation methodology. A standalone `meter_universe` result may differ from the Universe in an OTS/Reach response; retain each response's denominator.
-- **Rating:** inspect the response's scale. `OTS / Universe` is an unscaled ratio; multiplying that ratio by 100 produces percentage points. Do not label an unscaled returned `rating` as percentage GRP or assume the field is already multiplied by 100. If deriving a scaled value, label it as calculated and show the formula and response-specific Universe.
-- **Reach N+:** projected unique audience with at least N contacts. If returned as a fraction, multiply by 100 for percent; do not multiply a value already expressed in percent again. For estimated people, multiply the fraction by the Universe from that same calculation (or divide a percentage by 100 first). Label converted counts as approximate projected people.
-- **Frequency:** average contact repetition among reached audience when returned by the selected calculation.
-- **Spectrum:** distribution of audience by contact frequency; retain the response's units.
+- **OTS (Opportunity to See):** projected advertising contacts in the surfaces' visibility zones, repeated contacts included. City `ots` is returned in **thousands**: report contacts as the value × 1000, converting once. It is not unique people or verified views.
+- **LTS (Likelihood to See):** projected contacts weighted by the likelihood of visual contact, also in **thousands** for the city.
+- **Universe:** projected population of the city for the audience, in people. A standalone `meter_planning_universe` value may differ from the Universe inside a campaign result; use each result's own Universe.
+- **Reach 1+:** `reach1` is the number of people reached at least once and `reach1Pct` the fraction of Universe. Report the people value as returned.
+- **Reach N+:** `frequency.ots["N"]` and `frequency.lts["N"]` are fractions of Universe reached at least N times on the OTS or LTS basis. Only the keys present in the response are available; a missing key means unavailable, never zero. Multiply a fraction by 100 for percent; for people, multiply the fraction by that result's own Universe and label the count as calculated.
+- **Distribution and profile:** the distribution of contacts and the gender, income and age shares of the result are fractions; keep their labels from the response.
+- **Per-surface values:** `results.surfaces` lists `ots`, `lts` and `rating` for each saved surface. Their scale is not documented: show them as Planning values with that limitation, never convert them to contacts or derive per-surface Reach from them, even when they appear to add up to the city value.
+- **Rating:** returned per surface; its scale is not documented. Do not label it GRP or percent.
+- **Measured surfaces:** `total` is the number of surfaces that had data. Fewer than the saved count means a partial measurement; say so.
 
-For example, a Reach fraction of `0.085` represents `8.5%`; with that response's Universe of `1,000,000`, it represents approximately `85,000` projected unique people. Do not use an independently calculated Universe to convert it. Never sum per-surface Reach to obtain campaign Reach: the same person can encounter several surfaces. Request campaign Reach separately with the same audience, dates, complete surface list and campaign controls.
+Never sum Reach across surfaces or across cities: the same person can see several surfaces, and a campaign summary that reports `reachAdditiveAcrossCities: false` must not be added up. Compare only results with the same audience, period, spot duration, OTS version, reach model and surface roster.
 
-METER metrics are extrapolated from panel devices to the population using weights or projection factors. Describe them as modeled or projected unless the response explicitly identifies a directly observed value. Scheduled ad plays are a separate quantity from OTS and unique Reach.
+METER metrics are extrapolated from panel devices to the population. Describe them as projected or modeled. Planning calculates past periods; a result for a historical period used for future dates is an estimate by historical analog, not a forecast. There are no broadcast, share-of-voice or loop metrics.
 
-Common audience dimensions include age, gender, income, residency, and available behavioral or interest segments. Income categories in internal METER data commonly use A (lower quartile), B (middle 50%), C (upper quartile), or combined `abc`. Preserve the audience requested by the user. These aggregate planning dimensions do not provide personal tracking, footfall, device, dwell-time, visit or movement-flow exports.
-
-## New OTS Reach series
-
-Some New OTS responses expose several audience series. Read their `contactBasis`, `kind` and `units` before selecting one: `spectra.modeled_ots` is modeled-contact Reach, `spectra.modeled_lts` is modeled LTS Reach, and `spectra.exposure`/`exposure` describe exposure Reach. When the response identifies top-level `reach` as the exposure series, label it as exposure Reach rather than silently presenting it as modeled-contact Reach. Do not mix a modeled contact distribution from `contactModel.ots` with the exposure Reach series or replace one with the other during comparisons. State which series was used; a separately labeled comparison is allowed. Preserve the response-specific Universe and any population-basis or planning-profile limitations. A different series is not automatically an error, and this distinction does not change legacy tool routing.
+Income groups are A, B and C (all three for all incomes); gender is all, male or female; ages 6–100. These aggregate planning dimensions provide no personal tracking, footfall, movement or visit data.
 
 ## Arithmetic verification
 
-Report Reach percentages by default. Only add derived people counts after checking each raw Reach fraction multiplied by its own calculation Universe using a calculator or code. If arithmetic cannot be checked, omit the people count rather than estimating it mentally. Never multiply a displayed percentage directly by Universe; divide it by 100 first.
+Check every derived number (contacts = thousands × 1000; people = fraction × Universe; percent = fraction × 100) with a calculator or code. If it cannot be checked, report the returned value and its unit instead.

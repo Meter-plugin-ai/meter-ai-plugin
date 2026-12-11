@@ -17,6 +17,16 @@ const contacts = value => {
   require(typeof value === 'number' && value >= 0, 'invalid projected contacts');
   return number(value);
 };
+// Labels are part of the saved-file contract checked by verify-export.py.
+export const surfaceMetricLabel = (key, units) => units && units !== 'unverified'
+  ? `${key.toUpperCase()} поверхности: контакты за расчётный период`
+  : `${key.toUpperCase()} поверхности: значение Planning, масштаб не подтверждён`;
+export const peopleLabel = frequency => frequency === 1
+  ? 'Охват 1+: люди (reach1 Planning)'
+  : `Охват ${frequency}+: люди, расчётно (Reach × Universe)`;
+export const audienceText = a => [`${a.gender}, ${a.ageFrom}–${a.ageTo}, доход ${a.income.join('')}`,
+  a.haveKids ? `дети: ${a.haveKids}` : null, a.urbanRural ? `тип местности: ${a.urbanRural}` : null].filter(Boolean).join('; ');
+export const controlsOf = p => Object.fromEntries(Object.entries(p).filter(([k]) => !['city', 'dateFrom', 'dateTo', 'audience'].includes(k)));
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
 const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
@@ -25,14 +35,16 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
   try { await fs.access(outputPath); throw new Error('output already exists; choose a new file'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const data = JSON.parse(await fs.readFile(bundlePath, 'utf8'));
-  require(data.schema_version === 1 && data.summary.final_confirmed, 'validated final campaign bundle required');
+  require(data.schema_version === 2 && data.summary.final_confirmed, 'validated final Planning campaign bundle required');
   const ids = data.rows.map(r => r.id);
   require(same(ids, data.summary.best.surface_ids) && new Set(ids).size === ids.length && ids.length > 0, 'bundle roster mismatch');
   require(data.rows.every((r, i) => r.seq === i + 1 && Number.isSafeInteger(r.id)), 'invalid address numbering');
-  require(data.result.scope === 'campaign' && data.result.frequency === data.summary.frequency &&
+  require(data.result.scope === 'city' && data.result.frequency === data.summary.frequency &&
     data.result.reach_fraction >= 0 && data.result.reach_fraction <= 1 && data.result.universe > 0 &&
     Math.abs(data.result.reach_fraction * 100 - data.summary.best.reach_percent) < 1e-10 &&
     data.result.universe === data.summary.best.universe, 'campaign result differs from ledger summary');
+  require(data.contacts && (data.contacts.factor === null || data.contacts.factor === 1000) &&
+    ['ots', 'lts'].every(k => (data.result[k] == null) === (data.contacts[k] == null)), 'city contact conversion missing');
   require(same(data.map.mapped_ids, ids.filter(id => data.map.mapped_ids.includes(id))) &&
     same(data.map.unmapped_ids, ids.filter(id => !data.map.mapped_ids.includes(id))) &&
     data.map.complete === (data.map.unmapped_ids.length === 0), 'invalid map coverage');
@@ -71,15 +83,15 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
     sheet.getRange(range).format = { fill: '#390050', font: { name: 'Arial', size: 11, bold: true, color: '#FFFFFF' }, wrapText: true, horizontalAlignment: 'center', verticalAlignment: 'center', rowHeight: 36 };
   };
   const p = data.brief.parameters;
-  const audience = p.audience || { age_from: p.ageFrom, age_to: p.ageTo, gender: p.gender, income: p.income };
-  const controls = Object.fromEntries(Object.entries(p).filter(([k]) => !['city','periodFrom','periodTo','audience','ageFrom','ageTo','gender','income'].includes(k)));
+  const planned = data.brief.planned_period;
+  const people = data.result.reach_people ?? null;
   const info = [
     ['METER — адресная программа', null],
-    ['Город', text(p.city)], ['Период с', new Date(p.periodFrom + 'T00:00:00Z')], ['Период по', new Date(p.periodTo + 'T00:00:00Z')],
-    ['Аудитория', text(`${audience.gender}, ${audience.age_from}–${audience.age_to}, ${audience.income}`)],
-    ['Поверхности', ids.length], [`Reach ${data.summary.frequency}+ программы`, data.result.reach_fraction],
-    ['Universe этого расчёта', data.result.universe], ['Прогноз уникальной аудитории', null],
-    ['Метод', text(data.summary.methodology)], ['Параметры кампании', text(controls)],
+    ['Город (ID Planning)', text(p.city)], ['Расчётный период с', new Date(p.dateFrom + 'T00:00:00Z')], ['Расчётный период по', new Date(p.dateTo + 'T00:00:00Z')],
+    ['Аудитория', text(audienceText(p.audience))],
+    ['Поверхности', ids.length], [`Reach ${data.summary.frequency}+ (${data.summary.contact_basis.toUpperCase()}) города`, data.result.reach_fraction],
+    ['Universe этого расчёта', data.result.universe], [peopleLabel(data.summary.frequency), people],
+    ['Методика', text(data.summary.methodology)], ['Параметры кампании', text(controlsOf(p))],
     ['Карта: нанесено / выбрано', `${data.map.mapped_ids.length} / ${ids.length}`],
     ['ID без читаемой точки на карте', text(data.map.unmapped_ids.join(', ') || 'нет')],
     ['Карта', text(data.map.complete ? 'полная' : 'частичная: ' + data.map.reason)],
@@ -88,11 +100,16 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
     ['Бюджет', budgetData ? text(budgetData.budget_status) : 'не запрошен'],
     ['Стоимость программы', budgetData ? null : 'не рассчитывалась'],
     ['Известная часть бюджета', budgetData ? null : 'не рассчитывалась'],
-    ['OTS: прогноз контактов', contacts(data.result.ots)],
-    ['LTS: прогноз контактов', contacts(data.result.lts)],
+    ['OTS: контакты за расчётный период', contacts(data.contacts.ots)],
+    ['LTS: контакты за расчётный период', contacts(data.contacts.lts)],
     ['Полнота инвентаря', text({ complete: 'полный', screened: 'отобранная часть', partial: 'неполная выгрузка' }[data.summary.inventory_coverage])],
     ['Ограничения расчёта', text(data.limitations.join('\n'))],
     ['Причина остановки поиска', text(data.summary.stop_reason)],
+    ['Плановый период размещения', text(planned ? `${planned.dateFrom} – ${planned.dateTo}` : 'не задан')],
+    ['Статус оценки', text(planned ? `оценка по историческому аналогу: ${planned.basis}` : 'расчёт за исторический период')],
+    ['Единицы OTS/LTS', text(data.contacts.factor ? 'Planning: тысячи; в файле × 1000 = контакты' : 'нет OTS/LTS в расчёте')],
+    ['Кампания Planning', text(`${data.campaign.id}, версия ${data.campaign.version}`)],
+    ['Единицы API (записано)', data.summary.units_recorded ?? 'n.a.'],
   ];
   const summaryLast = info.length + 1;
   style(summary, `A2:N${summaryLast}`);
@@ -110,21 +127,21 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
   summary.getRange('B21:B22').setNumberFormat('#,##0');
   summary.getRange('B21:B22').format.horizontalAlignment = 'right';
   summary.getRange('A21:A25').format.wrapText = true;
-  summary.getRange('B23:B25').format.wrapText = true;
+  summary.getRange(`B23:B${summaryLast}`).format.wrapText = true;
   for (let r = 23; r <= summaryLast; r++) {
     const lines = String(info[r - 2][1]).split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 85)), 0);
     summary.getRange(`A${r}:B${r}`).format.rowHeight = Math.max(38, lines * 18 + 12);
   }
-  summary.getRange('B10').formulas = [['=B8*B9']];
+  if (people === null) summary.getRange('B10').formulas = [['=B8*B9']];
   const start = 6, last = start + ids.length - 1;
   style(addresses, `A2:N${last + 1}`);
   addresses.getRange('A2').values = [['Адресная программа']];
   addresses.getRange('A2').format.font = { name: 'Arial', size: 15, bold: true, color: '#390050' };
   addresses.getRange('A3').values = [[text(`METER: ${data.rows[0].source_reference}; расчёт: ${data.result.source_reference}; ${data.result.calculated_at}`)]];
-  addresses.getRange('A4').values = [[text(data.surface_metrics_source_reference ? `OTS/LTS: ${data.surface_metrics_source_reference}` : 'OTS/LTS поверхностей: данные не предоставлены')]];
-  addresses.getRange('A5:N5').values = [['№','ID','Адрес','Оператор / ID','Тип','Формат','OOH / DOOH','Сторона','Предупреждения','Наличие','Широта','Долгота','OTS: прогноз контактов','LTS: прогноз контактов']];
+  addresses.getRange('A4').values = [[text(data.surface_metrics_source_reference ? `OTS/LTS поверхностей: ${data.surface_metrics_source_reference}` + (data.surface_metrics_scale_evidence ? `; масштаб: ${data.surface_metrics_scale_evidence}` : '') : 'OTS/LTS поверхностей: данные не предоставлены')]];
+  addresses.getRange('A5:N5').values = [['№','ID','Адрес','Оператор','Тип','Формат','OOH / DOOH','Сторона','Предупреждения','Наличие','Широта','Долгота', surfaceMetricLabel('ots', data.surface_metrics_units), surfaceMetricLabel('lts', data.surface_metrics_units)]];
   header(addresses, 'A5:N5');
-  addresses.getRange(`A${start}:N${last}`).values = data.rows.map(r => [r.seq, text(r.id), text(r.metadata.address || 'нет адреса в источнике'), text(r.metadata.supplierId), text(r.metadata.type), text(r.metadata.dimension), r.media_class === 'digital' ? 'DOOH' : 'OOH', text(r.metadata.side), text(r.warnings.join('; ')), 'не подтверждено', r.coordinates?.lat ?? null, r.coordinates?.lng ?? null, contacts(r.metrics?.ots), contacts(r.metrics?.lts)]);
+  addresses.getRange(`A${start}:N${last}`).values = data.rows.map(r => [r.seq, text(r.id), text(r.metadata.address || 'нет адреса в источнике'), text(r.metadata.owner), text(r.metadata.type), text(r.metadata.dimension), r.media_class === 'digital' ? 'DOOH' : 'OOH', text(r.metadata.side), text(r.warnings.join('; ')), 'не подтверждено', r.coordinates?.lat ?? null, r.coordinates?.lng ?? null, contacts(r.metrics?.ots), contacts(r.metrics?.lts)]);
   const widths = [6,16,62,20,20,15,14,10,52,22,14,14,22,22];
   widths.forEach((w, i) => addresses.getRangeByIndexes(4, i, ids.length + 1, 1).format.columnWidth = w);
   addresses.getRange(`B${start}:B${last}`).setNumberFormat('@');
@@ -132,7 +149,7 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
   addresses.getRange(`A${start}:L${last}`).format.rowHeight = 52;
   data.rows.forEach((r, i) => addresses.getRange(`A${start + i}:L${start + i}`).format.rowHeight = Math.max(52, Math.ceil(Math.max(String(r.metadata.address || '').length / 55, r.warnings.join('; ').length / 45)) * 17 + 14));
   addresses.getRange(`K${start}:L${last}`).setNumberFormat('0.000000');
-  addresses.getRange(`M${start}:N${last}`).setNumberFormat('#,##0');
+  addresses.getRange(`M${start}:N${last}`).setNumberFormat(data.surface_metrics_units && data.surface_metrics_units !== 'unverified' ? '#,##0' : '#,##0.0##');
   addresses.getRange(`M${start}:N${last}`).format.horizontalAlignment = 'right';
   addresses.freezePanes.freezeRows(5);
   addresses.freezePanes.freezeColumns(2);
@@ -210,7 +227,8 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
     imageRow = lastImageRow;
   }
   wb.recalculate();
-  require(Math.abs(number(summary.getRange('B10').values[0][0]) - data.result.reach_fraction * data.result.universe) < 1e-6, 'Reach people calculation mismatch');
+  const expectedPeople = people ?? data.result.reach_fraction * data.result.universe;
+  require(Math.abs(number(summary.getRange('B10').values[0][0]) - expectedPeople) < 1e-6, 'Reach people calculation mismatch');
   if (budget && budgetData.line_items.length) {
     for (const [j, k] of ['low','base','high'].entries()) {
       const actual = number(budget.getRange(`${['J','K','L'][j]}${totalRow}`).values[0][0]);

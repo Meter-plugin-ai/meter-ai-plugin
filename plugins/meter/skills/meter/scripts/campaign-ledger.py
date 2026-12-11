@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a local METER comparison ledger; no network or credential access."""
+"""Validate a local METER Planning comparison ledger; no network or credential access."""
 import argparse
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -11,12 +11,19 @@ import re
 import sys
 
 
-TOOLS = {
-    "meter_ots_reach": "legacy",
-    "meter_ots_reach_with_broadcast": "legacy",
-    "meter_new_ots_reach": "new_ots",
-    "meter_new_ots_reach_with_broadcast": "new_ots",
-}
+PARAMETERS = {"country", "city", "dateFrom", "dateTo", "audience", "spotDuration", "otsVersion", "reachModel"}
+AUDIENCE = {"gender", "income", "ageFrom", "ageTo", "haveKids", "urbanRural"}
+GENDERS = {"all", "male", "female"}
+INCOME = ("A", "B", "C")
+KIDS = {"have_kids", "no_kids"}
+URBAN = {"urban", "suburban", "rural"}
+# Secrets and MCP-only session values never belong in a retained planning artifact.
+FORBIDDEN_KEYS = {"editToken", "confirmationToken", "apiKey", "api_key", "authorization", "Authorization",
+                  "userKey", "user_key", "password", "token"}
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+MAX_CITY_SURFACES = 200  # documented per-city calculation limit
+MAX_PERIOD_DAYS = 366     # longest documented period (year_period)
+REACH_PEOPLE_TOLERANCE = 0.005
 
 
 class LedgerError(ValueError):
@@ -34,8 +41,9 @@ def number(value, label, minimum=0):
     return value
 
 
-def integer(value, label, minimum=1):
-    require(type(value) is int and value >= minimum, f"{label}: expected integer >= {minimum}")
+def integer(value, label, minimum=1, maximum=None):
+    require(type(value) is int and value >= minimum and (maximum is None or value <= maximum),
+            f"{label}: expected integer {minimum}..{maximum if maximum is not None else ''}".rstrip("."))
     return value
 
 
@@ -71,58 +79,140 @@ def digest(value):
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
-def validate_parameters(parameters, tool):
-    require(isinstance(parameters, dict), "brief.parameters: expected an object")
-    require("surfaces" not in parameters, "brief.parameters: surfaces belong in each scenario request")
-    require(not {"userKey", "user_key", "fallbackMode"} & parameters.keys(),
-            "brief.parameters: private account/routing selectors are not accepted")
-    nonblank(parameters.get("city"), "city")
-    start = date.fromisoformat(nonblank(parameters.get("periodFrom"), "periodFrom"))
-    end = date.fromisoformat(nonblank(parameters.get("periodTo"), "periodTo"))
-    require(start <= end, "periodFrom exceeds periodTo")
-    legacy = TOOLS[tool] == "legacy"
-    audience = parameters.get("audience") if legacy else parameters
-    require(isinstance(audience, dict), "explicit audience required")
-    low_key, high_key = ("age_from", "age_to") if legacy else ("ageFrom", "ageTo")
-    low = integer(audience.get(low_key), low_key, 0)
-    high = integer(audience.get(high_key), high_key, 0)
+def no_secrets(value, label="ledger"):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            require(key not in FORBIDDEN_KEYS, f"{label}: credentials and MCP session tokens are not retained")
+            no_secrets(item, label)
+    elif isinstance(value, list):
+        for item in value:
+            no_secrets(item, label)
+
+
+def period(parameters):
+    start = date.fromisoformat(nonblank(parameters.get("dateFrom"), "dateFrom"))
+    end = date.fromisoformat(nonblank(parameters.get("dateTo"), "dateTo"))
+    require(start <= end, "dateFrom exceeds dateTo")
+    days = (end - start).days + 1
+    require(days <= MAX_PERIOD_DAYS, "period exceeds the longest documented Planning period")
+    return start, end, days
+
+
+def period_features(days):
+    """Account features that the documented period rules require; not an access grant."""
+    return ["year_period"] if days > 90 else ["long_period"] if days > 32 else []
+
+
+def validate_audience(audience, ots_version):
+    object_value(audience, "audience")
+    require(set(audience) <= AUDIENCE, "audience: unsupported field")
+    require(audience.get("gender") in GENDERS, "audience.gender: expected all, male or female")
+    income = audience.get("income")
+    require(isinstance(income, list) and bool(income) and all(v in INCOME for v in income)
+            and list(income) == sorted(set(income)), "audience.income: expected a sorted nonempty subset of A, B, C")
+    low = integer(audience.get("ageFrom"), "ageFrom", 6, 100)
+    high = integer(audience.get("ageTo"), "ageTo", 6, 100)
     require(low <= high, "audience age range is reversed")
-    nonblank(audience.get("gender"), "gender")
-    nonblank(audience.get("income"), "income")
-    integer(parameters.get("chrono"), "chrono")
-    integer(parameters.get("blockSize"), "blockSize", 0)
-    integer(parameters.get("outputsInBlock"), "outputsInBlock")
-    require(type(parameters.get("byDays")) is bool, "explicit byDays boolean required")
-    impressions = parameters.get("impressions")
-    require(isinstance(impressions, list) and bool(impressions), "explicit impressions required")
-    for value in impressions:
-        integer(value, "impressions", -1)
-    norm = "normalizeCoeff" if legacy else "normalize_coeff"
-    number(parameters.get(norm), norm)
-    if tool == "meter_new_ots_reach_with_broadcast":
-        require(type(parameters.get("broadcastRequest")) is int and parameters["broadcastRequest"] == 1,
-                "New OTS broadcast campaign requires broadcastRequest=1")
-    if tool == "meter_ots_reach":
-        nonblank(parameters.get("reachModel"), "reachModel")
+    if "haveKids" in audience:
+        require(audience["haveKids"] in KIDS, "audience.haveKids: expected have_kids or no_kids")
+    if "urbanRural" in audience:
+        require(audience["urbanRural"] in URBAN, "audience.urbanRural: expected urban, suburban or rural")
+    if ots_version == 1:
+        require(not {"haveKids", "urbanRural"} & audience.keys(), "haveKids/urbanRural require OTS 2")
+
+
+def validate_reach_model(value):
+    if value is None:
+        return
+    object_value(value, "reachModel")
+    require(set(value) == {"model", "version"} and isinstance(value["model"], str) and value["model"].strip()
+            and isinstance(value["version"], str), "reachModel: expected null or {model, version}")
+
+
+def validate_parameters(parameters):
+    object_value(parameters, "brief.parameters")
+    require("surfaceIds" not in parameters, "brief.parameters: surfaceIds belong in each scenario request")
+    require(set(parameters) == PARAMETERS, "brief.parameters: expected exactly " + ", ".join(sorted(PARAMETERS)))
+    country = parameters["country"]
+    require(isinstance(country, str) and re.fullmatch(r"[A-Z]{2}", country), "country: expected an uppercase ISO alpha-2 code")
+    city = nonblank(parameters["city"], "city")
+    require(city == city.strip() and city == city.lower(), "city: use the exact lowercase Planning city ID")
+    period(parameters)
+    integer(parameters["spotDuration"], "spotDuration")
+    require(parameters["otsVersion"] in (1, 2) and type(parameters["otsVersion"]) is int, "otsVersion: expected 1 or 2")
+    validate_audience(parameters["audience"], parameters["otsVersion"])
+    validate_reach_model(parameters["reachModel"])
+
+
+def methodology(parameters):
+    label = f"OTS {parameters['otsVersion']}"
+    model = parameters["reachModel"]
+    if model is not None:
+        label += f", reach model {model['model']}" + (f" {model['version']}" if model["version"] else "")
+    elif parameters["otsVersion"] == 1:
+        label += ", city default reach model"
+    return label
+
+
+def validate_planned_period(value):
+    if value is None:
+        return None
+    object_value(value, "planned_period")
+    start = date.fromisoformat(nonblank(value.get("dateFrom"), "planned_period.dateFrom"))
+    end = date.fromisoformat(nonblank(value.get("dateTo"), "planned_period.dateTo"))
+    require(start <= end, "planned_period is reversed")
+    nonblank(value.get("basis"), "planned_period.basis")
+    return value
+
+
+def validate_result(name, result, objective, surface_count):
+    object_value(result, f"{name}.result")
+    require(result.get("scope") == "city", f"{name}: Reach must describe the whole program in one city")
+    frequency = objective["frequency"]
+    require(type(result.get("frequency")) is int and result["frequency"] == frequency, f"{name}: wrong Reach frequency")
+    require(result.get("contact_basis") == objective["contact_basis"], f"{name}: Reach contact basis differs from objective")
+    fraction = number(result.get("reach_fraction"), f"{name}.reach_fraction")
+    require(fraction <= 1, f"{name}: Reach must be a fraction <= 1")
+    universe = number(result.get("universe"), f"{name}.universe")
+    require(universe > 0, f"{name}: Universe must be positive")
+    if result.get("reach_people") is not None:
+        require(frequency == 1 and objective["contact_basis"] == "ots",
+                f"{name}: reach_people is the Planning reach1 value and applies only to OTS Reach 1+")
+        people = number(result["reach_people"], f"{name}.reach_people")
+        require(people <= universe and abs(people / universe - fraction) <= REACH_PEOPLE_TOLERANCE,
+                f"{name}: reach_people is inconsistent with reach_fraction and Universe")
+    contacts = [key for key in ("ots", "lts") if result.get(key) is not None]
+    for key in contacts:
+        require(number(result[key], f"{name}.{key}") < 1e12, f"{name}.{key}: value too large")
+    if contacts:
+        require(result.get("contact_units") == "thousands",
+                f"{name}: city OTS/LTS must keep the Planning unit contact_units=thousands")
+    if result.get("measured_surfaces") is not None:
+        integer(result["measured_surfaces"], f"{name}.measured_surfaces", 0, surface_count)
+    timestamp(result.get("calculated_at"), f"{name}.calculated_at")
+    nonblank(result.get("source_reference"), f"{name}.source_reference")
 
 
 def summarize(ledger):
-    require(isinstance(ledger, dict) and type(ledger.get("schema_version")) is int
-            and ledger["schema_version"] == 1, "schema_version must be 1")
+    require(isinstance(ledger, dict), "ledger must be an object")
+    version = ledger.get("schema_version")
+    require(not (type(version) is int and version == 1),
+            "schema_version 1 ledgers describe retired METER v4 tools; start a new Planning ledger (schema_version 2)")
+    require(type(version) is int and version == 2, "schema_version must be 2")
+    no_secrets(ledger)
     brief = object_value(ledger["brief"], "brief")
-    tool = brief["tool"]
-    require(tool in TOOLS, "tool must calculate whole-campaign Reach")
-    nonblank(brief.get("country"), "country")
     parameters = brief["parameters"]
-    validate_parameters(parameters, tool)
+    validate_parameters(parameters)
+    planned = validate_planned_period(brief.get("planned_period"))
     objective = object_value(brief["objective"], "objective")
-    require(objective["metric"] == "campaign_reach_n_plus", "objective must be campaign Reach N+")
-    frequency = integer(objective["frequency"], "frequency")
+    require(objective.get("metric") == "city_reach_n_plus", "objective must be city Reach N+")
+    frequency = integer(objective.get("frequency"), "frequency")
+    require(objective.get("contact_basis") in ("ots", "lts"), "objective.contact_basis: expected ots or lts")
     constraints = object_value(brief["constraints"], "constraints")
     maximum = constraints["max_surfaces"]
     cap = constraints["budget_limit"]
     if maximum is not None:
-        integer(maximum, "max_surfaces")
+        integer(maximum, "max_surfaces", 1, MAX_CITY_SURFACES)
     if cap is not None:
         require(number(cap, "budget_limit") > 0, "budget_limit must be positive")
     require(maximum is not None or cap is not None, "a surface limit or spending cap is required")
@@ -145,22 +235,23 @@ def summarize(ledger):
     require(isinstance(ledger["scenarios"], list), "scenarios: expected a list")
     names, latest, request_keys = {}, {}, {}
     attempts = failed = search_calls = final_calls = 0
+    units_recorded, units_complete = 0, True
     comparison_id = digest({"brief": brief, "inventory": inventory})
     for scenario in ledger["scenarios"]:
         object_value(scenario, "scenario")
         name = nonblank(scenario.get("name"), "scenario.name")
         require(name not in names, f"duplicate scenario name: {name}")
         names[name] = scenario
-        require(scenario["tool"] == tool, f"{name}: mixed calculation tools/methodologies")
         request = scenario["request"]
         require(isinstance(request, dict), f"{name}: request must be an object")
-        request_parameters = {k: v for k, v in request.items() if k != "surfaces"}
+        request_parameters = {k: v for k, v in request.items() if k != "surfaceIds"}
         require(canonical(request_parameters) == canonical(parameters), f"{name}: submitted parameters differ from brief")
-        selected = ids(request["surfaces"], f"{name}.surfaces", False)
+        selected = ids(request.get("surfaceIds"), f"{name}.surfaceIds", False)
+        require(len(selected) <= MAX_CITY_SURFACES, f"{name}: a city can be calculated with at most 200 surfaces")
         require(selected <= eligible, f"{name}: IDs outside the eligible pool")
         require(required <= selected, f"{name}: required IDs missing")
         require(maximum is None or len(selected) <= maximum, f"{name}: maximum surface count exceeded")
-        key = digest({"comparison_id": comparison_id, "tool": tool, "request": request})
+        key = digest({"comparison_id": comparison_id, "request": request})
         request_keys[name] = key
         status = scenario["status"]
         require(status in ("planned", "ok", "no_data", "error"), f"{name}: invalid status")
@@ -177,7 +268,7 @@ def summarize(ledger):
             require(brief["budget_mode"] != "confirmed" or cost["status"] == "confirmed", f"{name}: estimated cost under confirmed-price policy")
             require(cap is None or amount <= cap, f"{name}: spending cap exceeded")
             if "surface_ids" in cost or "campaign_parameters" in cost:
-                require(cost.get("surface_ids") == request["surfaces"], f"{name}: budget roster differs from campaign")
+                require(cost.get("surface_ids") == request["surfaceIds"], f"{name}: budget roster differs from campaign")
                 require(canonical(cost.get("campaign_parameters")) == canonical(parameters), f"{name}: budget parameters differ from campaign")
                 nonblank(cost.get("source_reference"), f"{name}.cost.source_reference")
             if "amount_decimal" in cost:
@@ -193,6 +284,10 @@ def summarize(ledger):
         attempts += 1
         search_calls += purpose == "search"
         final_calls += purpose == "final_validation"
+        if scenario.get("units") is None:
+            units_complete = False
+        else:
+            units_recorded += integer(scenario["units"], f"{name}.units", 0)
         latest[key] = scenario
         if status != "ok":
             require(scenario.get("result") is None, f"{name}: failed/no_data attempt must not carry media metrics")
@@ -201,17 +296,13 @@ def summarize(ledger):
             nonblank(failure.get("source_reference"), f"{name}.failure.source_reference")
             failed += 1
             continue
-        result = object_value(scenario["result"], f"{name}.result")
-        require(result["scope"] == "campaign", f"{name}: per-surface Reach is not campaign Reach")
-        require(type(result["frequency"]) is int and result["frequency"] == frequency,
-                f"{name}: wrong Reach frequency")
-        require(number(result["reach_fraction"], f"{name}.reach_fraction") <= 1, f"{name}: Reach must be a fraction <= 1")
-        require(number(result["universe"], f"{name}.universe") > 0, f"{name}: Universe must be positive")
-        timestamp(result.get("calculated_at"), f"{name}.calculated_at")
-        nonblank(result.get("source_reference"), f"{name}.source_reference")
+        campaign = object_value(scenario.get("campaign"), f"{name}.campaign")
+        require(isinstance(campaign.get("id"), str) and UUID.fullmatch(campaign["id"]), f"{name}.campaign.id: expected a Planning UUID")
+        integer(campaign.get("version"), f"{name}.campaign.version")
+        validate_result(name, scenario["result"], objective, len(selected))
     require(search_calls <= limit, "search evaluation limit exceeded")
     successful = [s for s in latest.values() if s["status"] == "ok"]
-    successful.sort(key=lambda s: (-s["result"]["reach_fraction"], len(s["request"]["surfaces"]), s["name"]))
+    successful.sort(key=lambda s: (-s["result"]["reach_fraction"], len(s["request"]["surfaceIds"]), s["name"]))
     best = successful[0] if successful else None
     final_name = ledger.get("final_scenario")
     confirmed = False
@@ -223,11 +314,17 @@ def summarize(ledger):
         require(latest[request_keys[final_name]]["name"] == final_name, "final validation was superseded by another attempt")
         require(stop is not None, "completed selection requires a stopping reason")
         confirmed = True
+    start, end, days = period(parameters)
     limitations = ["Best tested program only; global optimality and booking availability are unverified."]
     if inventory["coverage"] != "complete":
         limitations.append("Inventory pool is " + inventory["coverage"] + ".")
     if not confirmed:
         limitations.append("Final campaign validation is not confirmed.")
+    if planned is not None:
+        limitations.append(f"Historical analog: calculated for {start.isoformat()}..{end.isoformat()}, planned placement "
+                           f"{planned['dateFrom']}..{planned['dateTo']}; this is an estimate, not a forecast for the planned dates.")
+    if not units_complete:
+        limitations.append("API units are not recorded for every attempt.")
     recommendation = None
     if best:
         result = best["result"]
@@ -238,18 +335,26 @@ def summarize(ledger):
             limitations.append("Requested budget is not yet available.")
         if cost and "surface_ids" not in cost:
             limitations.append("Cost provenance is not bound to the exact campaign request.")
+        measured = result.get("measured_surfaces")
+        if measured is not None and measured < len(best["request"]["surfaceIds"]):
+            limitations.append(f"Planning measured {measured} of {len(best['request']['surfaceIds'])} selected surfaces.")
+        people = result.get("reach_people")
         recommendation = {
-            "name": best["name"], "surface_ids": best["request"]["surfaces"],
+            "name": best["name"], "surface_ids": best["request"]["surfaceIds"], "campaign": best["campaign"],
             "reach_percent": result["reach_fraction"] * 100,
-            "projected_people": result["reach_fraction"] * result["universe"],
+            "projected_people": people if people is not None else result["reach_fraction"] * result["universe"],
+            "people_source": "planning_reach1" if people is not None else "derived_fraction_x_universe",
             "universe": result["universe"], "cost": cost,
         }
     return {
-        "brief_id": digest(brief), "comparison_id": comparison_id, "methodology": TOOLS[tool],
-        "frequency": frequency, "eligible_count": len(eligible), "inventory_coverage": inventory["coverage"],
+        "schema_version": 2, "brief_id": digest(brief), "comparison_id": comparison_id,
+        "methodology": methodology(parameters), "contact_basis": objective["contact_basis"],
+        "frequency": frequency, "period_days": days, "period_features": period_features(days),
+        "planned_period": planned, "eligible_count": len(eligible), "inventory_coverage": inventory["coverage"],
         "calculation_attempts": attempts, "unique_requests_attempted": len(latest), "failed_attempts": failed,
-        "unique_rosters_attempted": len({tuple(sorted(s["request"]["surfaces"])) for s in latest.values()}),
+        "unique_rosters_attempted": len({tuple(sorted(s["request"]["surfaceIds"])) for s in latest.values()}),
         "search_calls": search_calls, "final_validation_calls": final_calls,
+        "units_recorded": units_recorded if units_complete else None,
         "successful_current_programs": len(successful), "request_keys": request_keys,
         "best": recommendation, "final_confirmed": confirmed, "stop_reason": stop, "limitations": limitations,
     }

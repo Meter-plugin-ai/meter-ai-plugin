@@ -1,8 +1,8 @@
 # METER for ChatGPT and Codex
 
-Use an existing METER account to research OOH/DOOH inventory, calculate projected Universe, OTS and Reach, and prepare analytical address programs from validated results. Access depends on the signed-in account's existing entitlements for the requested tools and country. Installing this package does not grant service or data access.
+Use an existing METER account to research sellable OOH/DOOH inventory, calculate audience Universe and city OTS, LTS and Reach for historical periods in saved METER Planning campaigns, and prepare analytical address programs from validated results. Access depends on the signed-in account's existing access and on the countries and features of its Planning connection. Campaigns are saved in METER Planning under the team that owns the connection's API key: that operator team sees them in the Meter.Planning app, while each plugin user sees only their own or shared campaigns. Calculations spend that team's API units, shared by all users of the connection. Installing this package does not grant service or data access.
 
-This plugin does not sell subscriptions, promote upgrades, provide checkout or payments, buy or book placements, or serve advertisements. If a capability is unavailable, explain the existing-access limitation and contact the account administrator. For temporary entitlement-verification failure, retry later; repeat OAuth sign-in only for an authentication failure.
+This plugin does not sell subscriptions or API units, promote upgrades, provide checkout or payments, buy or book placements, or serve advertisements. If a capability is unavailable, explain the existing-access limitation and contact the account administrator. For temporary entitlement-verification failure, retry later; repeat OAuth sign-in only for an authentication failure.
 
 ## Codex installation
 
@@ -31,16 +31,16 @@ For a development connection, use ChatGPT's supported custom MCP/plugin setup an
 
 ## Try it
 
-- “Find up to three inventory records in Ташкент and show their sourced OOH/DOOH classification.”
-- “Calculate Universe for ages 20–45, all genders and income abc in that city.”
-- “Use those exact IDs to calculate legacy OTS and Reach for 1–31 August 2026. Keep the audience unchanged.”
-- “Create an XLSX address program with campaign totals and a numbered city map matching those exact IDs.”
+- “Find three sellable surfaces in Tashkent, Uzbekistan and show their digital flag.”
+- “Calculate Universe for ages 20–45, all genders and income groups A, B and C in that city.”
+- “Create a test campaign for 1–7 September 2026 with those surfaces and calculate OTS, LTS and Reach 1+. I confirm creating it.”
+- “Create an XLSX address program from that saved campaign with city totals and a numbered city map.”
 
-Use geography covered by your METER account. The [country guide](../skills/meter/references/country-coverage.md) records dated combined OTS/Reach examples for 24 countries: with no explicit method, Italy and Morocco use New OTS and the other 22 use legacy. Explicit methods are preserved; unlisted geos remain unverified. The skill checks current tool schemas, labels the calculation methodology, treats no_data as unavailable, and only tries legacy fallback when allowed by the request and country guidance. IT/MA have no automatic legacy fallback after their zero legacy audit results. Spreadsheet creation needs file-authoring tools in the client; otherwise the assistant must say it returned a table, not an XLSX.
+Use geography and a historical period covered by your connection. The skill takes city IDs and OTS settings from the city catalog (see [methodology](../skills/meter/references/methodology.md)), reports city OTS/LTS as contacts after one conversion from thousands, takes Reach 1+ people from the saved result and treats a missing Reach frequency as unavailable. For future dates it reports an estimate by historical analog, never a forecast. Campaign changes run only on your request; deletion, country changes, lock takeovers and audience segment exports need explicit confirmation, and segment exports are never retried automatically. Spreadsheet creation needs file-authoring tools in the client; otherwise the assistant must say it returned a table, not an XLSX.
 
 Client-ready address programs include a map unless the user requests a table-only export. The map and address table use the same sourced coordinates and sequence-to-ID mapping. Missing map inputs or tools must be disclosed; the public package supplies no monitoring heatmap or operator prices. See [Excel export requirements](../skills/meter/references/excel-export.md).
 
-For “maximize Reach 5+ with at most 80 surfaces,” the skill compares complete campaigns and retains the brief and tested variants. A surface ranking is only a starting point. The optional local Python ledger checker validates recorded requests and results without calling METER; client file execution is required to use it. See [campaign planning](../skills/meter/references/campaign-planning.md). Results are the best among tested feasible programs, with search and price limitations disclosed.
+For “maximize Reach 5+ with at most 80 surfaces,” the skill compares complete city programs in one saved campaign and retains the brief, tested variants and units spent. A surface ranking is only a starting point. The optional local Python helpers read back saved Planning results and validate recorded requests without calling METER; client file execution is required to use it. See [campaign planning](../skills/meter/references/campaign-planning.md). Results are the best among tested feasible programs, with search and price limitations disclosed.
 
 Inventory and budget preparation preserves source warnings, holds unresolved static/digital conflicts for review and calculates explicit cost scenarios without inventing missing prices. The optional local helper has no tariff feed and does not confirm placement availability. See [inventory and budget](../skills/meter/references/inventory-budget.md).
 

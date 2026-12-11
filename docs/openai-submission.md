@@ -1,5 +1,9 @@
 # OpenAI submission preparation
 
+## Version 2.0.0 preparation — METER Planning migration
+
+Version 2.0.0 replaces the 16 METER v4 tools with `meter_status` and the METER Planning tools (see the [routing guide](../skills/meter/references/api-routing.md)). Campaign tools save state, so the manifest declares Read and Write capabilities and each tool's annotations follow its effect: read tools are read-only; create, calculate, duplicate and lock tools write; replacing or deleting campaign state is destructive; the audience segment export is destructive and open-world. The review cases, runbook and manifest are regenerated from `chatgpt-app-submission.json`; no live reviewer replay, MCP scan or portal import of 2.0.0 has been performed yet. The hosted MCP must serve the matching Planning tool list before resubmission.
+
 ## Resubmission preparation — 7 November 2026
 
 OpenAI rejected the submitted 1.0.2 review on 6 November for test-case correctness and apparent digital commerce. Version 1.0.4 removes prices and transactional subscription guidance from the client and declares analytical existing-account access only. The canonical five positive and three negative cases now generate the reviewer runbook and package metadata; all campaign assumptions are explicit and New OTS fallback is conditional.
@@ -11,17 +15,17 @@ METER uses one complete plugin submission for the shared ChatGPT/Codex directory
 
 ## Prepared files
 
-- [Submission import JSON](../chatgpt-app-submission.json): proposed listing, actual safety annotations with explanations, five positive and three negative scenarios. Use the portal's import if available, otherwise copy the corresponding fields. The JSON is a preparation artifact, not a submitted application.
+- [Submission import JSON](../chatgpt-app-submission.json): proposed listing, safety annotations derived from each tool's effect with explanations, and the positive and negative scenarios. Use the portal's import if available, otherwise copy the corresponding fields. The JSON is a preparation artifact, not a submitted application.
 - [OpenAI package](../plugins/meter/README.md): installable Codex package and shared instructions.
 - [Technical verification](openai-verification.md): observed checks and limits.
-- [Reviewer test and demo runbook](reviewer-test-runbook.md): the eight submission prompts, acceptance criteria and recording sequence; dedicated-account execution is still pending.
+- [Reviewer test and demo runbook](reviewer-test-runbook.md): the submission prompts, acceptance criteria and recording sequence; dedicated-account execution is still pending.
 - [Review findings](openai-review-findings.md): server metadata and privacy review notes.
 
 Build from reviewed source using `python3 scripts/build-openai-package.py`. Check reproducibility with `python3 scripts/build-openai-package.py --check`. Generate archives using `python3 scripts/package-releases.py --output-dir /absolute/path/outside-the-checkout --chatgpt-name EXISTING_PLUGIN_NAME`, then validate using `python3 scripts/validate-archives.py --output-dir /absolute/path/outside-the-checkout --chatgpt-name EXISTING_PLUGIN_NAME`. In the current portal, choose **Upload new version** on the existing METER plugin and upload the complete ChatGPT archive. The `openai-skills` archive is only a standalone skill; it does not deliver branding or MCP configuration.
 
 Use the exact existing publisher plugin name shown by the portal when updating a migrated app; it may differ from `meter`. The ChatGPT archive preserves that name without changing the Codex marketplace identity. All other package contents are identical and verified. For a new plugin, the default name is `meter`.
 
-The generated manifest includes descriptions, logo/composer icon, four listing URLs and five positive/three negative review scenarios. Review scenarios are instructions, not passed test evidence. The publisher identity comes from the verified identity selected in OpenAI. Preserve existing country targeting, OAuth registration and domain verification. Check **Metadata & Skills** and **MCPs** after importing; uploading a package does not establish that either set of checks passed. Reviewer credentials and the demo URL remain in the secure portal and must not be embedded in the package.
+The generated manifest includes descriptions, logo/composer icon, four listing URLs and the positive and negative review scenarios. Review scenarios are instructions, not passed test evidence. The publisher identity comes from the verified identity selected in OpenAI. Preserve existing country targeting, OAuth registration and domain verification. Check **Metadata & Skills** and **MCPs** after importing; uploading a package does not establish that either set of checks passed. Reviewer credentials and the demo URL remain in the secure portal and must not be embedded in the package.
 
 ## Portal field guide
 

@@ -8,21 +8,21 @@ Use this reference for an Excel/XLSX address program or client-ready spreadsheet
 
 Prepare one normalized dataset before authoring. Use it for the summary, table, formulas and map:
 
-- Campaign: city/country, reporting period, requested audience, category when supplied, requested Reach N+, actual methodology and campaign controls.
-- Calculation: the complete submitted surface-ID list, that calculation's Universe, projected OTS/LTS and campaign Reach; retain unavailable results as unavailable.
-- Selected rows: stable METER ID, sequence number, sourced address, operator, type/format, OOH/DOOH, coordinates, source warnings and returned metrics where available.
+- Campaign: country and city ID, calculation period (and planned period for a historical analog), requested audience, spot duration, category when supplied, requested Reach N+, OTS version and reach model, Planning campaign ID and version.
+- Calculation: the complete saved surface-ID list, that result's Universe, city OTS/LTS converted once from thousands to contacts, Reach N+ and Reach 1+ people from the saved result; retain unavailable results as unavailable.
+- Selected rows: stable METER ID, sequence number, sourced address, operator, type/format, OOH/DOOH, coordinates, source warnings and returned per-surface values where available, labelled with their unverified scale.
 - Budget, only when requested: sourced rates or an explicitly labeled estimation model, currency, date/basis and assumptions. Estimates are not confirmed operator tariffs. Keep media, production/installation and any tax, fees or reserve assumptions identifiable.
 
 Validate unique IDs and finish inventory pagination before using a list as the final program. Distinguish inventory cards/sides from physical constructions; do not silently change what the count means. Retain dismantled/inactive warnings with affected rows and explain exclusions. A returned record does not confirm availability.
 
-The final IDs must equal the IDs submitted for the reported campaign Reach. If selection changes, rerun campaign Reach with the same brief and controls or label that result unavailable. A validated model output remains a projection, not observed campaign delivery. Never imply global optimality merely because a program was calculated or won a limited scenario comparison.
+The final IDs must equal the IDs submitted for the reported campaign Reach. If selection changes, recalculate the saved campaign with the same brief or label that result unavailable. A result for a historical period used for future dates is an estimate by historical analog, not a forecast. Never imply global optimality merely because a program was calculated or won a limited scenario comparison.
 
 ## Workbook layout
 
 Default to two visible sheets, named in the user's language:
 
-1. **Map and summary:** campaign and audience, inventory count, projected OTS/LTS, the requested campaign Reach N+, actual methodology and controls, a large map, and a short decision/limitations paragraph. Include budget and its status when requested. Separate scheduled ad plays from OTS. Do not claim an unmet or unavailable target was achieved.
-2. **Address program:** sequence number, METER ID stored as text, address, operator, type/format, OOH/DOOH, available OTS/LTS, and relevant source warnings. Add requested cost/availability fields without inventing them. Use filters, frozen headers and identifier columns, wrapped addresses and readable widths. Keep coordinates as helper columns unless the user wants them visible.
+1. **Map and summary:** campaign and audience, inventory count, city OTS/LTS in contacts with the unit note, the requested Reach N+, OTS setting, calculation and planned periods, a large map, and a short decision/limitations paragraph. Include budget and its status when requested. Do not present per-surface values as contacts unless their scale is established. Do not claim an unmet or unavailable target was achieved.
+2. **Address program:** sequence number, METER ID stored as text, address, operator, type/format, OOH/DOOH, available per-surface values with their unit label, and relevant source warnings. Add requested cost/availability fields without inventing them. Use filters, frozen headers and identifier columns, wrapped addresses and readable widths. Keep coordinates as helper columns unless the user wants them visible.
 
 Add budget/scenario or audit sheets only when they serve the requested deliverable. Preserve existing workbook structure when editing an export; add the requested map without reorganizing unrelated sheets.
 
@@ -43,9 +43,9 @@ If a map cannot be made, identify the concrete missing input or capability and m
 
 ## Metrics, formulas and budget
 
-Use [metrics.md](metrics.md) for units. Show OTS/LTS as projected contacts with thousands separators, and Reach as a percentage. Derive people only after verifying `reach_fraction × calculation_universe`. Never sum individual Reach values to obtain campaign Reach. Check `0 ≤ Reach ≤ 100%` and `Reach 1+ ≥ Reach 3+ ≥ Reach 5+` when those results are available.
+Use [metrics.md](metrics.md) for units. Show city OTS/LTS as projected contacts (Planning thousands × 1000, once) with thousands separators, and Reach as a percentage. Use Planning Reach 1+ people as returned; derive other people counts only as a visible formula `reach_fraction × universe`. Never sum per-surface values or Reach across surfaces or cities. Check `0 ≤ Reach ≤ 100%` and `Reach 1+ ≥ Reach 3+ ≥ Reach 5+` when those results are available.
 
-Use formulas for editable budget calculations and totals. Editing rates changes budget, not the stored METER audience result. Editing surfaces, period, audience or campaign controls requires a new METER calculation. Explain this distinction in a workbook with editable inputs.
+Use formulas for editable budget calculations and totals. Editing rates changes budget, not the stored METER audience result. Editing surfaces, period, audience, spot duration or OTS setting requires a new METER calculation. Explain this distinction in a workbook with editable inputs.
 
 Keep confirmed prices, estimates and unavailable costs distinct. Use [inventory-budget.md](inventory-budget.md) for matching rates, billing units, component totals and ranges. When the user asks for an estimate, disclose its model and assumptions rather than calling it a tariff. Do not present an arbitrary reserve as an established tax rate. Show missing prices as unavailable and known subtotals as partial; never turn them into a complete zero-cost budget.
 
@@ -54,7 +54,7 @@ Keep confirmed prices, estimates and unavailable costs distinct. Use [inventory-
 Before delivery:
 
 - Reconcile selected unique IDs, address-table IDs, campaign-request IDs and map point IDs; verify the same sequence-to-ID mapping throughout. For a disclosed partial map, verify its mapped-ID subset and unmapped-ID list against the complete program instead.
-- Reconcile counts and available contact totals with the source dataset. Check the first and last address rows; preserve reporting period, audience, methodology and controls.
+- Reconcile counts and available contact totals with the source dataset. Check the first and last address rows; preserve calculation period, audience, OTS setting and spot duration.
 - Inspect formulas and errors, missing values and actual readability. Keep source warnings and price status visible.
 - Render the map and affected sheets for visual review. Confirm that the map is embedded and readable in the exported XLSX, not merely stored beside it. Some spreadsheet previews omit worksheet images: check the archive's image/drawing relationships and, when available, open it in a spreadsheet viewer.
 - Confirm the workbook opens without repair and contains no external workbook links or hidden credentials. Do not present debug sheets or intermediate previews as the deliverable.
