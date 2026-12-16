@@ -24,7 +24,7 @@ def render(submission):
         "The review cases come from `chatgpt-app-submission.json`. Run `python3 scripts/build-openai-package.py` to rebuild this guide and the package. Record results separately.", "",
         "## Setup and pass criteria", "",
         "Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. The reviewer role alone grants no Planning access. Never ask for a key, a team name or another payment. No purchase, team change or segment delivery belongs in the replay.", "",
-        "After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects Planning separately in the METER account. Sign-in and status checks do not create or connect a group.", "",
+        "After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in and status checks do not create or connect a group.", "",
         "### ChatGPT tool discovery", "",
         "Before personal connection only `meter_status` is available. Check status again and refresh the tool list after connecting. The counts below include status and assume a ready profile, an effective country and all tool permissions, including writes and external delivery.", "",
         f"- Without optional features expect {base} tools.",

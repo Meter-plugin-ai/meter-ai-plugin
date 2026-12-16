@@ -8,7 +8,7 @@ Use an existing METER account. Installation and OAuth sign-in grant no additiona
 
 After payment and activation, Planning registers the recipient and creates or reuses a personal group with the subscription country. A renewal keeps the same group and saved campaigns. If you already belong to a work team, you stay there. Your subscription does not change your colleagues' permissions. If your team lacks the country, contact METER support.
 
-Connect Planning separately in your METER account. You never need to paste a key, name a team or pay again to connect. Ask “Check my Planning status and available countries.” While a profile or country is being checked, wait for confirmation. A country shown during setup becomes usable only after Planning verifies your personal connection and lists it as available.
+Sign in to [the plugin page in METER Planning](https://planning.meter.ad/plugin) with your METER account and select **Connect**. You never need to paste a key, name a team or pay again to connect. Ask “Check my Planning status and available countries.” While a profile or country is being checked, wait for confirmation. A country shown during setup becomes usable only after Planning verifies your personal connection and lists it as available.
 
 ## Who can see my campaigns?
 

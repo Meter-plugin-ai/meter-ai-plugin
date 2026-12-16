@@ -16,7 +16,7 @@ Different component versions alone do not establish incompatibility. Do not clai
 
 ## Check readiness before using data
 
-OAuth identifies the user. After payment and activation, Planning registers the recipient, creates or reuses a personal group and assigns the subscription country. A work team keeps its members, countries and permissions. The user connects Planning separately in the METER account. Sign-in, trial access, a reviewer role and status calls alone do not register or connect anyone. Never ask for a key, team name, password, invitation or repeat payment.
+OAuth identifies the user. After payment and activation, Planning registers the recipient, creates or reuses a personal group and assigns the subscription country. A work team keeps its members, countries and permissions. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in, trial access, a reviewer role and status calls alone do not register or connect anyone. Never ask for a key, team name, password, invitation or repeat payment.
 
 Use the intended connection's `meter_status` with no arguments. It costs zero units. An HTTP 200, `ok=true`, a cached catalog or a successful OAuth login alone cannot establish data readiness. All paths below are relative to `data`.
 
@@ -34,8 +34,8 @@ Use the user's language. Map `planning.reason` and matching tool error codes to 
 | `payment_pending` | Payment and activation are awaiting confirmation. Wait. No second payment is needed. |
 | `profile_pending` | Payment is confirmed. Planning is registering the recipient. Wait without paying again. |
 | `country_pending` | METER is checking the subscription country. Check status later. No country is available yet. |
-| `profile_ready` | The personal group is set up. Show verified `planning.countries` for `personal` only. Connect Planning in the METER account (`connect`). |
-| `connection_required` | Connect Planning in the METER account. With `work`, show only the work team's verified setup countries. Leave team permissions alone. |
+| `profile_ready` | The personal group is set up. Show verified `planning.countries` for `personal` only. Guide the user to the plugin page in METER Planning (`connect`). |
+| `connection_required` | Guide the user to the plugin page in METER Planning. With `work`, show only the work team's verified setup countries. Leave team permissions alone. |
 | `account_unavailable` | Ask METER support to check the account or unavailable work team country. Give only the public request ID if available (`contact_support`). |
 | `access_changed` | Hide previously returned data. Discard edit and confirmation tokens, check the connection and verify current permissions before continuing (`check_connection`). This includes a 401 or 403 from the personal Planning `/me` check. Only a client authentication failure at the MCP endpoint calls for OAuth sign-in. |
 | `quota_exceeded` | The group used its API allowance. Give the local date, time and offset from `retryAt` or the observed time plus `retryAfterSeconds` (the normalized Retry-After). If neither is available, give no guessed time. Wait without looping. |

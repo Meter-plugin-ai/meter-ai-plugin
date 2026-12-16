@@ -4,7 +4,7 @@
 
 Name: METER. Publisher: METER / GEOMOTIVE. Purpose: OOH/DOOH inventory discovery, audience planning and saved METER Planning campaigns. Website: https://meter.ad. Source: https://github.com/Meter-plugin-ai/meter-ai-plugin. MCP: https://mcp.meter.ad/meter/mcp (Streamable HTTP, OAuth).
 
-Install using the README and sign in through the client. Use privately arranged, dedicated reviewer access to Uzbekistan with enough units in both the 5-hour and 7-day windows. The reviewer role alone provides no access. After payment and activation, Planning sets up the recipient's personal group with the subscription country or leaves an existing work team unchanged. Connecting Planning is a separate action in the METER account. Never request a key, a team name or another payment.
+Install using the README and sign in through the client. Use privately arranged, dedicated reviewer access to Uzbekistan with enough units in both the 5-hour and 7-day windows. The reviewer role alone provides no access. After payment and activation, Planning sets up the recipient's personal group with the subscription country or leaves an existing work team unchanged. The user connects the plugin separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Never request a key, a team name or another payment.
 
 ## Canonical OpenAI cases
 

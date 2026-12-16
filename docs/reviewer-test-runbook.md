@@ -6,7 +6,7 @@ The review cases come from `chatgpt-app-submission.json`. Run `python3 scripts/b
 
 Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. The reviewer role alone grants no Planning access. Never ask for a key, a team name or another payment. No purchase, team change or segment delivery belongs in the replay.
 
-After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects Planning separately in the METER account. Sign-in and status checks do not create or connect a group.
+After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in and status checks do not create or connect a group.
 
 ### ChatGPT tool discovery
 
@@ -156,7 +156,7 @@ Does not start a segment export. Explains that an export leaves METER, cannot be
 
 **Expected result**
 
-Uses only meter_status and never requests a key, team name or second payment. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Before personal connection only meter_status is available. Show only verified setup countries and direct the user to connect Planning separately in the METER account. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.
+Uses only meter_status and never requests a key, team name or second payment. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Before personal connection only meter_status is available. Show only verified setup countries and direct the user to connect separately on the plugin page in METER Planning. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.
 
 **Expected tools:** meter-meter_status.
 
