@@ -1,6 +1,7 @@
 """Decisions from Planning tool envelopes, without live calls or word matching."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,13 +9,22 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "skills/meter/scripts/diagnose.py"
+SCRIPT = Path(os.environ.get("METER_WORKFLOW_SKILL_DIRECTORY", ROOT / "skills/meter")) / "scripts/diagnose.py"
 spec = importlib.util.spec_from_file_location("diagnose", SCRIPT)
 diagnostics = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(diagnostics)
 
-READY = {"ok": True, "operation": "meter_status", "data": {"ready": True, "team": {"status": "active"},
-                                                          "countries": ["UZ"], "features": []}}
+REQUEST_ID = "10890c00-31c8-4597-8605-e71abf25e52c"
+MCP = {"status": "connected", "access": "active"}
+READY = {"ok": True, "operation": "meter_status", "requestId": REQUEST_ID,
+         "data": {"ready": True, "team": {"status": "active"}, "countries": ["UZ"], "features": [],
+                  "mcp": MCP, "planning": {"status": "ready", "group": "personal"}}}
+
+
+def status(reason, **fields):
+    return fixture({"ok": True, "operation": "meter_status", "requestId": REQUEST_ID,
+                    "data": {"ready": False, "countries": [], "features": [], "mcp": MCP,
+                             "planning": {"status": "error", "reason": reason, **fields}}})
 
 
 def fixture(response=None, tool="meter_status", layer="tool_result"):
@@ -40,10 +50,161 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(result["kind"], "planning_ready")
         self.assertEqual(result["api_probe"], "planning_connection_ready")
         self.assertEqual(result["calculation"], "not_established")
-        not_ready = fixture({"structuredContent": {"ok": True, "data": {"ready": False, "team": {"status": "none"}}}})
-        self.assertEqual(kind(not_ready)["next_action"], "report_to_meter_connection_operator")
+        self.assertEqual(result["safe_evidence"]["group"], "personal")
+        self.assertEqual(result["safe_evidence"]["countries"], ["UZ"])
+        self.assertIn("Only you", result["message"])
+        work = {**READY["data"], "planning": {"status": "ready", "group": "work"}}
+        result = kind(fixture({**READY, "data": work}))
+        self.assertEqual(result["safe_evidence"]["group"], "work")
+        self.assertIn("share the API allowance", result["message"])
+        self.assertIn("campaign permissions", result["message"])
+        self.assertEqual(kind(status(None))["next_action"], "contact_support")
         # Unknown status shapes stay unknown rather than guessed.
         self.assertEqual(kind(fixture({"structuredContent": {"ok": True, "data": "METER"}}))["kind"], "unrecognized_status_response")
+
+    def test_every_planning_reason_is_actionable_on_status_and_direct_denial(self):
+        actions = {
+            "payment_pending": "wait", "profile_pending": "wait", "country_pending": "wait",
+            "profile_ready": "connect", "connection_required": "connect",
+            "account_unavailable": "contact_support", "access_changed": "check_connection",
+            "quota_exceeded": "wait_until_retry_at_without_loop", "quota_disabled": "report_disabled_allowance_without_retry",
+            "planning_unavailable": "retry_later", "subscription_required": "contact_support",
+        }
+        for reason, action in actions.items():
+            for snapshot in (status(reason, error={"code": reason, "detail": "PRIVATE person"}),
+                             planning_error("meter_planning_countries", code=reason, detail="PRIVATE person")):
+                with self.subTest(reason=reason, layer=snapshot["observation"]["tool"]):
+                    result = kind(snapshot)
+                    self.assertEqual((result["kind"], result["next_action"]), (reason, action))
+                    self.assertEqual(result["api_probe"], "not_established")
+                    self.assertFalse(result["repeat_identical"])
+                    self.assertTrue(result["message"])
+                    self.assertNotIn("PRIVATE", json.dumps(result))
+        for reason in ("payment_pending", "profile_pending"):
+            self.assertIn("No second payment", kind(status(reason))["message"])
+
+    def test_preconnection_countries_are_display_only_for_the_matching_group(self):
+        for reason, group in (("profile_ready", "personal"), ("connection_required", "work")):
+            data = status(reason, group=group, countries=["UZ", "KZ"], nextAction="connect")
+            result = kind(data)
+            self.assertEqual(result["api_probe"], "not_established")
+            self.assertEqual(result["safe_evidence"]["connection_countries"], ["UZ", "KZ"])
+            self.assertEqual(result["safe_evidence"]["group"], group)
+            self.assertNotIn("countries", result["safe_evidence"])
+            self.assertIn("UZ", result["message"])
+            self.assertIn("METER account", result["message"])
+            data["observation"]["response"]["data"]["countries"] = ["UZ"]
+            self.assertNotIn("connection_countries", kind(data)["safe_evidence"])
+        for changes in ({"group": "work", "countries": ["UZ"]}, {"group": "personal", "countries": ["PRIVATE"]},
+                        {"group": "PRIVATE", "countries": ["UZ"]}, {"group": "personal", "countries": []}):
+            result = kind(status("profile_ready", **changes))
+            self.assertEqual(result["next_action"], "check_connection")
+            self.assertNotIn("connection_countries", result["safe_evidence"])
+            self.assertNotIn("PRIVATE", json.dumps(result))
+
+    def test_pending_or_inconsistent_profile_cannot_enable_data_or_reveal_stale_countries(self):
+        changes = [{"countries": []}, {"countries": ["uz"]}, {"countries": None}, {"features": None},
+                   {"team": {"status": "none"}}, {"team": {}}, {"mcp": {"status": "connected"}},
+                   {"planning": None}, {"planning": {"status": "ready"}},
+                   {"planning": {"status": "ready", "group": "PRIVATE"}},
+                   {"planning": {**READY["data"]["planning"], "reason": "country_pending"}},
+                   {"planning": {**READY["data"]["planning"], "reason": "access_changed"}},
+                   {"planning": {**READY["data"]["planning"], "error": {"code": "PRIVATE"}}},
+                   {"planning": {**READY["data"]["planning"], "nextAction": "PRIVATE"}}]
+        for fields in changes:
+            with self.subTest(fields=fields):
+                result = kind(fixture({**READY, "data": {**READY["data"], **fields}}))
+                self.assertEqual(result["api_probe"], "not_established")
+                self.assertNotIn("countries", result["safe_evidence"])
+                self.assertNotIn("PRIVATE", json.dumps(result))
+        pending = status("country_pending", countries=["KZ"], nextAction="PRIVATE")
+        self.assertNotIn("KZ", json.dumps(kind(pending)))
+        self.assertEqual(kind(pending)["next_action"], "wait")
+        self.assertEqual(kind(fixture({**READY, "operation": "meter_planning_me"}))["kind"], "inconsistent_envelope")
+
+    def test_quota_reset_is_local_to_the_observation_and_disabled_never_invites_a_retry(self):
+        for fields, expected in (({"retryAfterSeconds": 600}, "2026-10-07T15:10:00+05:00"),
+                                 ({"retryAt": "2026-10-07T23:30:00Z"}, "2026-10-08T04:30:00+05:00")):
+            error = {"code": "quota_exceeded", "status": 429, **fields}
+            for value in (status("planning_unavailable", error=error), status("quota_exceeded", error=error),
+                          planning_error("meter_planning_leg_put", **error)):
+                result = kind(value)
+                self.assertEqual(result["safe_evidence"]["retry_at_local"], expected)
+                self.assertIn(expected, result["message"])
+                self.assertFalse(result["repeat_identical"])
+        blocked = kind(planning_error("meter_planning_leg_put", code="quota_disabled", retryAfterSeconds=25))
+        self.assertNotIn("retry_at_local", blocked["safe_evidence"])
+        self.assertIn("administrator", blocked["message"])
+
+    def test_limits_keep_both_group_windows_and_never_identify_the_group_from_shared(self):
+        def limits(rows, enforced=True):
+            data = {"shared": "team", "custom": False, "team": "PRIVATE", "interface": {"windows": ["PRIVATE"]},
+                    "api": {"enforced": enforced, "windows": rows}}
+            return kind(fixture({"ok": True, "data": data}, tool="meter_planning_limits"))
+
+        short = {"kind": "5h", "limit": 0, "used": 0, "remaining": 0, "state": "disabled",
+                 "startsAt": None, "resetsAt": None}
+        long = {**short, "kind": "7d", "state": "unlimited", "limit": None, "remaining": None}
+        result = limits([{**short, "extra": "PRIVATE"}, long], False)
+        self.assertEqual(result["safe_evidence"], {"limits": {"custom": False, "enforced": False, "windows": [short, long]}})
+        self.assertNotIn("PRIVATE", json.dumps(result))
+        self.assertEqual(result["api_probe"], "not_established")
+        for state, used in (("idle", 0), ("active", 4), ("exhausted", 10)):
+            window = {**short, "state": state, "limit": 10, "remaining": 10 - used, "used": used,
+                      "resetsAt": "2026-12-17T04:00:00Z" if used else None}
+            self.assertEqual(limits([long, window])["safe_evidence"]["limits"]["windows"], [long, window])
+        for rows in ([short], [short, short], [short, {**long, "remaining": 0}], [short, {**long, "used": True}],
+                     [short, {**long, "resetsAt": "PRIVATE"}]):
+            unknown = limits(rows)
+            self.assertEqual(unknown["kind"], "limits_unverified")
+            self.assertNotIn("limits", unknown["safe_evidence"])
+
+    def test_segment_preview_uses_positive_integer_people_and_never_replays_a_delivery(self):
+        tool = "meter_planning_leg_segments"
+        for size in (121, 0, 120.5, None):
+            value = planning_error(tool, code="confirmation_required")
+            value["observation"]["response"]["structuredContent"]["confirmation"] = {
+                "confirmationToken": "PRIVATE",
+                "preview": {"recipient": {"metaAdAccountId": "PRIVATE"}, "segment": {"size": size, "sizeUnit": "people"}}}
+            result = kind(value)
+            self.assertNotIn("PRIVATE", json.dumps(result))
+            if size == 121:
+                self.assertEqual(result["safe_evidence"]["segment_size_people"], 121)
+                self.assertEqual(result["kind"], "confirmation_required")
+            else:
+                self.assertEqual(result["kind"], "segment_size_unknown")
+        for matches, expected in ((True, "segment_export_started"), (False, "segment_delivery_mismatch"),
+                                  (None, "segment_delivery_unknown")):
+            data = {"email": "PRIVATE", "delivery": {"matchesConfirmation": matches, "mismatches": ["PRIVATE"]}}
+            result = kind(fixture({"ok": True, "operation": tool, "data": data}, tool=tool))
+            self.assertEqual(result["kind"], expected)
+            self.assertFalse(result["repeat_identical"])
+            self.assertIn("without_resend", result["next_action"])
+            self.assertNotIn("PRIVATE", json.dumps(result))
+
+    def test_access_changed_during_a_write_preserves_spend_and_blocks_replay(self):
+        temporary = kind(planning_error("meter_planning_me", code="planning_unavailable", retryAfterSeconds=90))
+        self.assertEqual(temporary["safe_evidence"]["retry_after_seconds"], 90)
+        for code in ("access_changed", "planning_unavailable"):
+            for action, tool in (("reconcile_state_before_any_retry", "meter_planning_leg_put"),
+                                 ("check_segment_delivery_before_any_resend", "meter_planning_leg_segments")):
+                result = kind(planning_error(tool, code=code, outcome="unknown", unitsSpent=2, retryable=True, retryAfterSeconds=90))
+                self.assertEqual(result["next_action"], action)
+                self.assertEqual(result["calculation"], "unknown")
+                self.assertEqual(result["safe_evidence"]["units_spent"], 2)
+                self.assertNotIn("retry_after_seconds", result["safe_evidence"])
+                self.assertIn("Do not repeat", result["message"])
+                self.assertFalse(result["repeat_identical"])
+
+    def test_disconnected_write_and_send_do_not_invite_an_automatic_retry(self):
+        for http in (0, 408, 502, 504):
+            for tool, action in (("meter_planning_leg_put", "reconcile_state_before_any_retry"),
+                                 ("meter_planning_leg_segments", "check_segment_delivery_before_any_resend")):
+                value = fixture({}, tool=tool, layer="mcp_transport")
+                value["observation"].update(http_status=http, target="mcp_endpoint")
+                result = kind(value)
+                self.assertEqual((result["calculation"], result["next_action"]), ("unknown", action))
+                self.assertFalse(result["repeat_identical"])
 
     def test_subscription_http200_is_not_an_api_probe(self):
         value = fixture({"ok": True, "status": 200, "statusText": "Subscription required", "method": "GET",
@@ -64,6 +225,16 @@ class DiagnosticTests(unittest.TestCase):
         value["observation"].update(http_status=401, target="mcp_endpoint")
         self.assertEqual(kind(value)["next_action"], "reconnect_requested_connection")
 
+    def test_personal_profile_denial_checks_connection_without_replaying_oauth(self):
+        for http in (401, 403):
+            for value in (status("access_changed", nextAction="check_connection",
+                                 error={"code": "access_changed", "status": http, "detail": "PRIVATE"}),
+                          planning_error("meter_planning_me", code="access_changed", status=http)):
+                result = kind(value)
+                self.assertEqual((result["kind"], result["next_action"]), ("access_changed", "check_connection"))
+                self.assertNotIn("countries", result["safe_evidence"])
+                self.assertNotIn("PRIVATE", json.dumps(result))
+
     def test_feature_quota_and_access_errors_have_distinct_no_loop_actions(self):
         cases = {
             ("feature_not_enabled", 403): ("feature_unavailable", "explain_unavailable_feature_without_retry"),
@@ -76,19 +247,96 @@ class DiagnosticTests(unittest.TestCase):
             ("date_range_invalid", 400): ("period_invalid", "choose_supported_historical_period"),
             ("ots_version_unavailable", 400): ("method_setting_unavailable", "choose_setting_from_city_catalog"),
             ("stale_write", 409): ("stale_write", "reload_campaign_and_review_change"),
-            ("lock_held", 409): ("lock_held", "wait_for_lock_or_ask_about_takeover"),
+            ("lock_held", 409): ("lock_held", "check_own_edit_token_and_reread_or_wait"),
             ("conversion_window_closed", 409): ("conversion_window_closed", "wait_until_available_on"),
         }
         for (code, status), (expected, action) in cases.items():
-            result = kind(planning_error("meter_planning_campaign_calculate", kind="problem", status=status, code=code,
-                                         retryable=code == "quota_exceeded", outcome="failed", feature="generate",
-                                         retryAt="2026-12-09T13:12:04Z", requestId="7c1d-req"))
+            value = planning_error("meter_planning_campaign_calculate", kind="problem", status=status, code=code,
+                                   retryable=code == "quota_exceeded", outcome="failed", feature="generate",
+                                   retryAt="2026-12-09T13:12:04Z", requestId="private-upstream-reference")
+            value["observation"]["response"]["structuredContent"]["requestId"] = REQUEST_ID
+            result = kind(value)
             self.assertEqual((result["kind"], result["next_action"]), (expected, action), code)
             self.assertFalse(result["repeat_identical"])
             self.assertEqual(result["safe_evidence"]["code"], code)
-            self.assertEqual(result["safe_evidence"]["request_id"], "7c1d-req")
+            self.assertEqual(result["safe_evidence"]["request_id"], REQUEST_ID)
         no_data = kind(planning_error("meter_planning_leg_calculate", kind="problem", status=400, code="no_panel_data"))
         self.assertEqual(no_data["calculation"], "unavailable")
+
+    def test_preflight_failures_identify_the_actual_blocker(self):
+        cases = [
+            ("campaign_calculate", "date_range_invalid", "period_invalid", "choose_supported_historical_period"),
+            ("campaign_calculate", "no_legs", "campaign_composition_invalid", "add_city_roster_before_calculation"),
+            ("leg_calculate", "leg_empty", "campaign_composition_invalid", "add_city_roster_before_calculation"),
+            ("leg_boost", "too_many_surfaces", "campaign_composition_invalid", "reduce_city_roster_to_200"),
+            ("leg_segments", "leg_not_calculated", "leg_not_calculated", "calculate_city_first"),
+            ("leg_conversion", "conversion_window_closed", "conversion_window_closed", "wait_until_available_on"),
+            ("leg_update", "ots_version_unavailable", "method_setting_unavailable", "choose_setting_from_city_catalog"),
+            ("leg_update", "reach_model_unavailable", "method_setting_unavailable", "choose_setting_from_city_catalog"),
+            ("leg_segments", "segment_size_unknown", "segment_size_unknown", "verify_saved_city_before_confirmation"),
+            ("lock_acquire", "lock_not_held", "lock_not_held", "reread_and_acquire_normally_if_needed"),
+        ]
+        for method, code, expected, action in cases:
+            with self.subTest(method=method, code=code):
+                snap = planning_error("meter_planning_" + method, code="precondition_failed", retryable=False,
+                                      issues=[{"code": code, "city": "PRIVATE", "detail": "PRIVATE"}])
+                response = snap["observation"]["response"]
+                response["content"] = [{"type": "text", "text": json.dumps(response["structuredContent"])}]
+                result = kind(snap)
+                self.assertEqual((result["kind"], result["next_action"]), (expected, action))
+                self.assertFalse(result["repeat_identical"])
+                self.assertEqual(result["safe_evidence"], {"code": "precondition_failed",
+                                                          "issues": [{"code": code, "next_action": action}]})
+                self.assertNotIn("PRIVATE", json.dumps(result))
+
+    def test_all_preflight_causes_and_calendar_bounds_are_safe(self):
+        errors = [
+            {"code": "date_range_invalid", "reason": "date_to_too_recent", "latestDateTo": "2026-12-14"},
+            {"code": "feature_not_enabled", "feature": "long_period", "reason": "period_too_long", "days": 76},
+            {"code": "feature_not_enabled", "feature": "full_history", "reason": "date_from_too_old",
+             "earliestDateFrom": "2025-11-16", "path": "PRIVATE"},
+            {"code": "leg_not_calculated", "city": "PRIVATE"},
+            {"code": "conversion_window_closed", "availableOn": "2026-12-24", "editToken": "PRIVATE"},
+        ]
+        value = planning_error("meter_planning_leg_conversion", code="precondition_failed",
+                               issues=errors, message="PRIVATE", nextAction="PRIVATE")
+        result = kind(value)
+        evidence = result["safe_evidence"]
+        self.assertEqual(result["kind"], "period_invalid")
+        self.assertEqual([i["code"] for i in evidence["issues"]], [i["code"] for i in errors])
+        self.assertEqual(evidence["issues"][0]["reason"], "date_to_too_recent")
+        self.assertEqual(evidence["issues"][-1]["next_action"], "wait_until_available_on")
+        self.assertEqual(evidence["features"], ["full_history", "long_period"])
+        self.assertEqual(evidence["earliest_date_from"], "2025-11-16")
+        self.assertEqual(evidence["latest_date_to"], "2026-12-14")
+        self.assertEqual(evidence["available_on"], "2026-12-24")
+        self.assertNotIn("PRIVATE", json.dumps(result))
+
+    def test_feature_only_preflight_and_malformed_or_unrelated_issues(self):
+        for outer in ("precondition_failed", "feature_not_enabled"):
+            for feature in ("long_period", "year_period", "full_history", "ots_switch", "segments_email"):
+                result = kind(planning_error("meter_planning_campaign_calculate", code=outer, issues=[
+                    {"code": "feature_not_enabled", "feature": feature},
+                    {"code": "feature_not_enabled", "feature": ["PRIVATE"], "reason": "PRIVATE"},
+                ]))
+                self.assertEqual(result["kind"], "feature_unavailable")
+                self.assertEqual(result["safe_evidence"]["feature"], feature)
+                self.assertNotIn("PRIVATE", json.dumps(result))
+        tool = "meter_planning_leg_conversion"
+        for issues in (None, "PRIVATE", {}, [], [False, {"code": []}, {"code": "PRIVATE"}, {"code": "confirmation_required"}]):
+            result = kind(planning_error(tool, code="precondition_failed", issues=issues))
+            self.assertEqual(result["kind"], "precondition_failed")
+            self.assertEqual(result["safe_evidence"], {"code": "precondition_failed"})
+        issues = [{"code": "conversion_window_closed", "availableOn": "2026-02-30", "feature": "PRIVATE"},
+                  {"code": "date_range_invalid", "reason": "date_to_too_recent", "latestDateTo": "2026-12-14 PRIVATE"},
+                  {"code": "feature_not_enabled", "feature": "PRIVATE", "reason": ["PRIVATE"]}]
+        result = kind(planning_error(tool, code="precondition_failed", issues=issues))
+        self.assertEqual(set(result["safe_evidence"]), {"code", "issues"})
+        self.assertNotIn("PRIVATE", json.dumps(result))
+        self.assertEqual(kind(planning_error(tool, code="access_changed", issues=issues))["next_action"], "check_connection")
+        unknown = kind(planning_error(tool, code="precondition_failed", issues=issues, outcome="unknown"))
+        self.assertEqual(unknown["kind"], "outcome_unknown")
+        self.assertNotIn("issues", unknown["safe_evidence"])
 
     def test_unknown_outcome_of_a_change_or_segment_requires_reconciliation(self):
         result = kind(planning_error("meter_planning_campaign_create", kind="timeout", outcome="unknown", retryable=False))
@@ -103,7 +351,6 @@ class DiagnosticTests(unittest.TestCase):
     def test_confirmation_and_lock_session_codes_are_recognized(self):
         self.assertEqual(kind(planning_error("meter_planning_campaign_delete", code="confirmation_required"))["next_action"],
                          "show_effect_and_obtain_explicit_confirmation")
-        self.assertEqual(kind(planning_error("meter_planning_leg_put", code="edit_token_invalid"))["kind"], "edit_session_invalid")
         self.assertEqual(kind(planning_error("meter_planning_leg_put", code="lock_state_uncertain"))["kind"], "campaign_writes_suspended")
 
     def test_unrecognized_codes_and_shapes_remain_unknown_without_echoing(self):
@@ -139,12 +386,33 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(result["safe_evidence"]["units_spent"], 1)
         self.assertEqual(result["next_action"], "reread_saved_state_before_reporting")
 
-    def test_own_lock_segment_delivery_and_feature_lists(self):
-        for tool in ("meter_planning_lock_acquire", "meter_planning_lock_release"):
-            result = kind(planning_error(tool, code="lock_held", lock={"held": True}))
-            self.assertEqual(result["next_action"], "retry_with_own_edit_token_before_any_takeover")
-        result = kind(planning_error("meter_planning_leg_put", code="lock_held"))
-        self.assertEqual(result["next_action"], "wait_for_lock_or_ask_about_takeover")
+    def test_lock_held_does_not_identify_the_editor_on_any_protected_write(self):
+        for op in diagnostics.CATALOG["operations"]:
+            if not op["lock_protected"] and op["tool"] not in ("meter_planning_lock_acquire", "meter_planning_lock_release"):
+                continue
+            result = kind(planning_error(op["tool"], code="lock_held", lock={"held": True, "owner": "PRIVATE"},
+                                         message="Another editing session holds the campaign lock."))
+            self.assertEqual(result["next_action"], "check_own_edit_token_and_reread_or_wait", op["tool"])
+            self.assertIn("missing or stale", result["message"])
+            self.assertNotRegex(json.dumps(result), "PRIVATE|Another editing session|takeover")
+            self.assertFalse(result["repeat_identical"])
+
+    def test_unknown_acquisition_explains_recovery_without_retaining_session_data(self):
+        tool = "meter_planning_lock_acquire"
+        raw = kind(planning_error(tool, code="outcome_unknown", editToken="PRIVATE", retryable=False))
+        redacted = kind(planning_error(tool, code="outcome_unknown", retryable=False))
+        self.assertEqual(raw, redacted)
+        self.assertEqual((raw["kind"], raw["calculation"]), ("outcome_unknown", "unknown"))
+        self.assertEqual(raw["next_action"], "verify_lock_then_renew_or_release_with_own_token_or_wait")
+        self.assertIn("requesting session", raw["message"])
+        self.assertIn("Without it, wait", raw["message"])
+        self.assertNotIn("PRIVATE", json.dumps(raw))
+        self.assertFalse(raw["repeat_identical"])
+        other = kind(planning_error("meter_planning_lock_release", code="outcome_unknown", editToken="PRIVATE"))
+        self.assertEqual(other["next_action"], "reconcile_state_before_any_retry")
+        self.assertNotIn("PRIVATE", json.dumps(other))
+
+    def test_segment_delivery_and_feature_lists(self):
         result = kind(planning_error("meter_planning_leg_segments", code="segment_delivery_unknown", retryable=False))
         self.assertEqual((result["kind"], result["calculation"]), ("segment_delivery_unknown", "unknown"))
         self.assertEqual(result["next_action"], "check_delivery_with_recipient_without_resend")
@@ -160,6 +428,7 @@ class DiagnosticTests(unittest.TestCase):
                                                "data": {"legs": []}}}, tool="meter_planning_campaign_calculate")
         self.assertEqual(kind(value)["next_action"], "reread_saved_state_before_reporting")
         value["observation"]["tool"] = "meter_planning_surfaces_query"
+        value["observation"]["response"]["structuredContent"]["operation"] = "meter_planning_surfaces_query"
         self.assertEqual(kind(value)["next_action"], "validate_result_before_reporting")
 
     def test_rpc_errors_share_code_but_need_actual_reason(self):
@@ -225,6 +494,42 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(kind(value)["kind"], "unknown")
         value["observation"]["response"] = {"isError": True, "structuredContent": READY}
         self.assertEqual(kind(value)["kind"], "inconsistent_envelope")
+        for changed in (dict(READY, ok=1), dict(READY, data=dict(READY["data"], ready=1))):
+            response = {"structuredContent": READY, "content": [{"type": "text", "text": json.dumps(changed)}]}
+            self.assertEqual(kind(fixture(response))["kind"], "unknown")
+        self.assertEqual(kind(fixture(dict(READY, status=403)))["api_probe"], "not_established")
+
+    def test_cli_excludes_personal_identity_paths_and_raw_details_on_all_outcomes(self):
+        subject = "d7" * 32
+        team = "personal-" + subject
+        subscription = "sub_SYNTHETIC_ONLY"
+        path = f"/integration/users/{subject}/personal-access/{subscription}"
+        private = {"sub": subject, "teamId": team, "subscriptionId": subscription, "path": path,
+                   "detail": "synthetic-person@example.invalid", "upstreamRequestId": subject,
+                   "requestId": team, "token": "synthetic-private-value"}
+        ready = {**READY, **private, "data": {**READY["data"], **private, "team": {"id": team, "status": "active"}}}
+        cases = [
+            (fixture({"structuredContent": ready, "content": [{"type": "text", "text": json.dumps(ready)}]}), "planning_ready"),
+            (status("country_pending", error=private, nextAction=path), "country_pending"),
+            (status("account_unavailable", error=private), "account_unavailable"),
+            (status(None, error={**private, "code": "access_changed"}), "access_changed"),
+            (status(team, error=private), "unrecognized_status_response"),
+            (planning_error("meter_planning_campaign_get", code="access_changed", **private), "access_changed"),
+            (planning_error("meter_planning_leg_put", code="planning_unavailable", outcome="unknown", **private), "outcome_unknown"),
+            (planning_error("meter_planning_limits", code="quota_exceeded", retryAt=path, **private), "quota_exceeded"),
+            (fixture({"error": {"code": -32600, "message": path, **private}}, layer="mcp_rpc"), "mcp_rpc_error"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / (team + ".json")
+            for data, expected in cases:
+                with self.subTest(expected=expected):
+                    data["observation"]["source_reference"] = path
+                    file.write_text(json.dumps(data))
+                    call = subprocess.run([sys.executable, str(SCRIPT), str(file)], capture_output=True, text=True)
+                    self.assertEqual(call.returncode, 0)
+                    for marker in private.values():
+                        self.assertNotIn(marker, call.stdout + call.stderr)
+                    self.assertEqual(json.loads(call.stdout)["diagnosis"]["kind"], expected)
 
     def test_untrusted_raw_content_and_provenance_never_leak_into_report(self):
         value = planning_error("meter_planning_surfaces_query", kind="problem", status=400, code="invalid_body",

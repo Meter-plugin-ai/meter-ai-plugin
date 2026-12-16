@@ -4,6 +4,8 @@ For a new workbook from a validated final campaign, use the maintained local [ex
 
 Use this reference for an Excel/XLSX address program or client-ready spreadsheet. Follow the client's spreadsheet-authoring skill when available. Preserve the user's language, requested columns and layout. The public plugin supplies inventory and projected audience calculations; it does not supply monitoring, clutter, permit-owner information, bookable availability or operator prices.
 
+Before reusing any saved result, check the [current connection](diagnostics.md), effective country and permission to read that campaign. Compare the saved ID, version, settings and ordered surface IDs. Withhold earlier data on an access change or an unresolved write. Keep personal and group identifiers, subscription numbers, raw request paths, credentials and error details out of all export inputs and outputs.
+
 ## One validated campaign dataset
 
 Prepare one normalized dataset before authoring. Use it for the summary, table, formulas and map:

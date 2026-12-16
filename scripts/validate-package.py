@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 import re
+from urllib.parse import urlsplit
 
 root = Path(__file__).resolve().parents[1]
 manifest = json.loads((root / ".claude-plugin/plugin.json").read_text())
@@ -14,7 +15,13 @@ assert json.loads((root / "skills/meter/references/package-version.json").read_t
     "schema_version": 1, "package": "meter@meter-public", "version": manifest["version"]}
 assert marketplace["plugins"][0]["source"] == "./"
 assert marketplace["plugins"][0]["name"] == manifest["name"]
-assert mcp == {"mcpServers": {"meter": {"type": "http", "url": "https://mcp.meter.ad/meter/mcp"}}}
+assert set(mcp["mcpServers"]) == {manifest["name"]}, "only the documented METER connection is shipped"
+for server in mcp["mcpServers"].values():
+    endpoint = urlsplit(server["url"])
+    assert server["type"] == "http" and server["url"] in (root / "skills/meter/SKILL.md").read_text()
+    assert endpoint.scheme == "https" and endpoint.hostname and not endpoint.username and not endpoint.password
+    assert not endpoint.query and not endpoint.fragment and set(server) == {"type", "url"}
+assert mcp["mcpServers"] and mcp == json.loads((root / "plugins/meter/.mcp.json").read_text())
 assert not any((root / name).exists() for name in ["hooks", "node_modules", "src", ".env"])
 for path in root.rglob("*.md"):
     if ".git" in path.parts:
@@ -47,7 +54,7 @@ assert ("Write" in capabilities) == any(e != "read" for e in effects.values()), 
 assert openai_manifest["mcpServers"] == "./.mcp.json"
 interface = openai_manifest["interface"]
 assert interface["developerName"] == "METER"
-assert interface["websiteURL"] == "https://meter.ad"
+assert interface["websiteURL"] == manifest["homepage"]
 for field in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
     assert interface[field].startswith("https://"), (field, "required listing URL")
 assert 0 < len(interface["shortDescription"]) <= 30
@@ -56,11 +63,13 @@ for field in ("logo", "composerIcon"):
     image = root / "plugins/meter" / interface[field]
     assert image.is_file() and image.stat().st_size <= 5 * 1024 * 1024, field
 submission = json.loads((root / "chatgpt-app-submission.json").read_text())
-# Submission tools are the catalog tools with the client prefix; annotations follow the effect rule.
+# A write can clear results. Neither this warning nor the operation type
+# alone determines whether the server asks for a second confirmation.
 assert set(submission["tools"]) == {"meter-" + name for name in effects}, "submission tools differ from the catalog"
-for name, effect in effects.items():
+for op in [catalog["status_tool"], *operations]:
+    name, effect = op["tool"], op["effect"]
     hints = submission["tools"]["meter-" + name]["annotations"]
-    assert hints == {"readOnlyHint": effect == "read", "destructiveHint": effect in ("destructive", "external"),
+    assert hints == {"readOnlyHint": effect == "read", "destructiveHint": op["destructive_hint"],
                      "openWorldHint": effect == "external"}, (name, effect, hints)
 assert submission["test_cases"] and submission["negative_test_cases"]
 routing = (root / "skills/meter/references/api-routing.md").read_text()
@@ -75,8 +84,7 @@ for key, source in (("positive", "test_cases"), ("negative", "negative_test_case
     for packaged, original in zip(cases[key], submission[source]):
         assert packaged["prompt"] == original["user_prompt"]
         assert packaged["expected_behavior"] == original["expected_output"]
-        if key == "positive":
-            assert packaged["tools_triggered"] == original["tools_triggered"]
+        assert packaged.get("tools_triggered") == original["tools_triggered"]
 assert len(submission["app_info"]["subtitle"]) <= 30
 for tool in submission["tools"].values():
     assert set(tool["annotations"]) == {"readOnlyHint", "openWorldHint", "destructiveHint"}

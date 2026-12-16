@@ -17,9 +17,15 @@ GENDERS = {"all", "male", "female"}
 INCOME = ("A", "B", "C")
 KIDS = {"have_kids", "no_kids"}
 URBAN = {"urban", "suburban", "rural"}
-# Secrets and MCP-only session values never belong in a retained planning artifact.
-FORBIDDEN_KEYS = {"editToken", "confirmationToken", "apiKey", "api_key", "authorization", "Authorization",
-                  "userKey", "user_key", "password", "token"}
+# Match camelCase and snake_case, keeping the inventory operator ("owner")
+# and the public campaign ID distinct from personal account identifiers.
+FORBIDDEN_KEYS = {
+    "edittoken", "confirmationtoken", "apikey", "userkey", "authorization", "password", "token",
+    "accesstoken", "refreshtoken", "keyref", "credential", "sub", "subject", "beneficiarysub",
+    "ownersub", "userid", "user", "email", "team", "teamid", "groupid", "orgid", "subscriptionid",
+    "rawme", "detail", "headers",
+}
+PRIVATE_REFERENCE = re.compile(r"personal-[a-f0-9]{64}|/personal-access/|/integration/users/|\bsub_[a-z0-9_-]+", re.I)
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 MAX_CITY_SURFACES = 200  # documented per-city calculation limit
 MAX_PERIOD_DAYS = 366     # longest documented period (year_period)
@@ -82,11 +88,15 @@ def digest(value):
 def no_secrets(value, label="ledger"):
     if isinstance(value, dict):
         for key, item in value.items():
-            require(key not in FORBIDDEN_KEYS, f"{label}: credentials and MCP session tokens are not retained")
+            require(str(key).lower().replace("_", "").replace("-", "") not in FORBIDDEN_KEYS,
+                    f"{label}: account fields, credentials and MCP session tokens are not retained")
+            no_secrets(key, label)
             no_secrets(item, label)
     elif isinstance(value, list):
         for item in value:
             no_secrets(item, label)
+    elif isinstance(value, str):
+        require(not PRIVATE_REFERENCE.search(value), f"{label}: remove private identifiers and request paths")
 
 
 def period(parameters):
@@ -367,8 +377,11 @@ def main():
     try:
         output = summarize(json.loads(args.ledger.read_text(encoding="utf-8")))
         print(json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False))
-    except (LedgerError, KeyError, TypeError, ValueError, InvalidOperation, OSError) as exc:
+    except LedgerError as exc:
         print(f"Invalid campaign ledger: {exc}", file=sys.stderr)
+        return 2
+    except (KeyError, TypeError, ValueError, InvalidOperation, OSError, OverflowError, RecursionError):
+        print("Cannot read the campaign ledger. Check the file, schema and value types.", file=sys.stderr)
         return 2
     return 0
 

@@ -27,6 +27,8 @@ def load_helper(name):
     return module
 
 
+campaign = load_helper("campaign-ledger")
+inventory = load_helper("inventory-budget")
 CITY_CONTACT_FACTOR = {"thousands": 1000}       # documented unit of Planning city OTS/LTS
 SURFACE_UNITS = {"thousands": 1000, "contacts": 1, "unverified": None}
 
@@ -48,10 +50,9 @@ def scaled(value, factor):
 
 
 def prepare(ledger, model):
-    campaign = load_helper("campaign-ledger")
-    inventory = load_helper("inventory-budget")
     summary = campaign.summarize(ledger)
     require(summary["final_confirmed"], "a successful fresh final_validation is required")
+    campaign.no_secrets(model, "inventory and budget")
     normalized = inventory.calculate(model)
     final = next(s for s in ledger["scenarios"] if s["name"] == ledger["final_scenario"])
     ids = final["request"]["surfaceIds"]
@@ -308,6 +309,7 @@ def main():
         bundle = prepare(json.loads(args.ledger.read_text()), json.loads(args.inventory_model.read_text()))
         spec = json.loads(args.basemap.read_text()) if args.basemap else None
         if spec:
+            campaign.no_secrets(spec, "basemap")
             spec["tile_directory"] = str((args.basemap.parent / spec["tile_directory"]).resolve())
             if spec.get("font_path"):
                 spec["font_path"] = str((args.basemap.parent / spec["font_path"]).resolve())
@@ -316,8 +318,11 @@ def main():
         bundle["map"] = render_maps(bundle, spec, args.output_directory)
         (args.output_directory / "export.json").write_text(json.dumps(bundle, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
         print(json.dumps({"bundle": str(args.output_directory / "export.json"), "map_complete": bundle["map"]["complete"]}))
-    except (ExportError, ValueError, KeyError, TypeError, OSError) as exc:
+    except (ExportError, campaign.LedgerError, inventory.ModelError) as exc:
         print("Cannot prepare export: " + str(exc), file=sys.stderr)
+        return 2
+    except (ValueError, KeyError, TypeError, OSError, OverflowError, RecursionError):
+        print("Cannot prepare export. Check the input files and validate the ledger and inventory model.", file=sys.stderr)
         return 2
     return 0
 

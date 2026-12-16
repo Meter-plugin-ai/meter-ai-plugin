@@ -12,28 +12,36 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import re
 import sys
 
 
-def load_ledger_module():
-    spec = importlib.util.spec_from_file_location("campaign_ledger", Path(__file__).with_name("campaign-ledger.py"))
+def load_helper(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-ledger_module = load_ledger_module()
+ledger_module = load_helper("campaign-ledger")
+diagnostics = load_helper("diagnose")
 require = ledger_module.require
 LedgerError = ledger_module.LedgerError
 
 
 def unwrap(document):
     """Accept a raw campaign, an MCP structuredContent envelope or a CallToolResult."""
-    require(isinstance(document, dict), "campaign response must be a JSON object")
-    if isinstance(document.get("structuredContent"), dict):
-        document = document["structuredContent"]
-    if "ok" in document:
-        require(document["ok"] is True and isinstance(document.get("data"), dict),
+    require(isinstance(document, dict) and document.get("isError", False) is False
+            and document.get("error") is None, "the retained tool result is an error")
+    wrapped = "structuredContent" in document or "content" in document
+    document = diagnostics.unwrap(document)
+    require(isinstance(document, dict), "missing or conflicting saved campaign responses")
+    if wrapped or "ok" in document or "operation" in document:
+        require(document.get("ok") is True and document.get("error") is None
+                and document.get("operation") in (None, "meter_planning_campaign_get",
+                                                  "meter_planning_campaign_calculate", "meter_planning_leg_calculate")
+                and (type(document.get("status", 200)) is int and 200 <= document.get("status", 200) < 300)
+                and isinstance(document.get("data"), dict),
                 "the retained tool result is an error or has no campaign data")
         document = document["data"]
     require(isinstance(document.get("legs"), list), "response does not contain campaign legs")
@@ -44,6 +52,13 @@ def unwrap(document):
 DOCUMENTED_UNITS = {"ots": "thousand_contacts", "lts": "thousand_contacts", "reach1": "people",
                     "universe": "people", "reach1Pct": "fraction_of_universe",
                     "frequency": "fraction_of_universe", "scope": "city"}
+
+# Only the public result checks have a meaning here. Keep a warning for
+# unfamiliar issues without copying upstream free text into a saved report.
+RESULT_ISSUE = re.compile(
+    r"inconsistent:(?:reach1_exceeds_universe|reach1_pct|surfaces_count)|"
+    r"invalid:results\.(?:ots|lts|reach1|reach1Pct|universe|total|calculatedAt|gender|income|age|haveKids|urbanRural|incomeBounds|"
+    r"frequency(?:\.(?:ots|lts))?|distribution(?:\.(?:ots|lts))?|surfaces(?:\.(?:ots|lts|rating))?)")
 
 
 def finite(value, label, minimum=0):
@@ -59,6 +74,7 @@ def convert(campaign, ledger, source_reference, expected_ids=None):
     objective = brief["objective"]
     frequency, basis = objective["frequency"], objective["contact_basis"]
     require(isinstance(source_reference, str) and source_reference.strip(), "source reference required")
+    ledger_module.no_secrets(source_reference, "source reference")
     checks = []
 
     def same(label, actual, expected):
@@ -130,8 +146,10 @@ def convert(campaign, ledger, source_reference, expected_ids=None):
     request = {**json.loads(json.dumps(parameters)), "surfaceIds": list(surface_ids)}
     rows = []
     for row in results.get("surfaces") or []:
-        require(isinstance(row, dict) and row.get("id") in surface_ids, "per-surface results contain an ID outside the saved city")
-        rows.append({"id": row["id"], "ots": row.get("ots"), "lts": row.get("lts")})
+        require(isinstance(row, dict) and type(row.get("id")) is int and row["id"] in surface_ids,
+                "per-surface results contain an ID outside the saved city")
+        metrics = {key: finite(row[key], "surface " + key) if row.get(key) is not None else None for key in ("ots", "lts")}
+        rows.append({"id": row["id"], **metrics})
     require(len({r["id"] for r in rows}) == len(rows), "per-surface results contain duplicate IDs")
     scenario = {"request": request, "campaign": {"id": campaign["id"], "version": version}, "status": "ok", "result": result}
     # Validate the produced result exactly as the ledger will.
@@ -141,10 +159,12 @@ def convert(campaign, ledger, source_reference, expected_ids=None):
         limitations.append("Planning returned the roster in a different order; the ledger uses the saved order.")
     if result.get("measured_surfaces") is not None and result["measured_surfaces"] < len(surface_ids):
         limitations.append(f"Planning measured {result['measured_surfaces']} of {len(surface_ids)} surfaces.")
-    issues = [i for i in results.get("issues") or [] if isinstance(i, (str, dict))]
+    issues = results.get("issues")
     if issues:
-        codes = sorted({str(i.get("code") if isinstance(i, dict) else i)[:64] for i in issues})
-        limitations.append("Planning reported result issues: " + ", ".join(codes) + ".")
+        require(isinstance(issues, list), "invalid result issues")
+        codes = [i.get("code") if isinstance(i, dict) else i for i in issues]
+        safe = {code if isinstance(code, str) and RESULT_ISSUE.fullmatch(code) else "unrecognized" for code in codes}
+        limitations.append("Planning reported result issues: " + ", ".join(sorted(safe)) + ".")
     # Additivity is evidence about the scale, not proof of it: report it, keep the unit unverified.
     surface_sums = None
     if rows and len(rows) == len(surface_ids):
@@ -160,7 +180,8 @@ def convert(campaign, ledger, source_reference, expected_ids=None):
         surface_metrics = {"request": request, "source_reference": source_reference, "units": "unverified", "rows": rows}
         limitations.append("Per-surface OTS/LTS scale is not documented; keep units=unverified until a control comparison establishes it.")
     return {"schema_version": 2, "scenario": scenario, "surface_metrics": surface_metrics,
-            "checks": checks, "order_preserved": order_preserved, "surface_sums": surface_sums, "campaign_status": campaign.get("status"),
+            "checks": checks, "order_preserved": order_preserved, "surface_sums": surface_sums,
+            "campaign_status": campaign.get("status") if campaign.get("status") in ("draft", "calculated") else None,
             "limitations": limitations}
 
 
@@ -176,8 +197,11 @@ def main():
         output = convert(unwrap(json.loads(args.campaign.read_text(encoding="utf-8"))),
                          json.loads(args.ledger.read_text(encoding="utf-8")), args.source_reference, expected)
         print(json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False))
-    except (LedgerError, KeyError, TypeError, ValueError, OSError) as exc:
+    except LedgerError as exc:
         print(f"Cannot use campaign response: {exc}", file=sys.stderr)
+        return 2
+    except (KeyError, TypeError, ValueError, AttributeError, OSError, OverflowError, RecursionError):
+        print("Cannot read the campaign response. Check the files, schema and value types.", file=sys.stderr)
         return 2
     return 0
 

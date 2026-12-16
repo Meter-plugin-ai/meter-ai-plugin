@@ -58,6 +58,47 @@ def brief(frequency=1, basis="ots"):
 
 
 class ReadbackTests(unittest.TestCase):
+    def test_conflicting_or_denied_campaign_readback_cannot_restore_cached_results(self):
+        payload = {"ok": True, "operation": "meter_planning_campaign_get", "data": campaign()}
+        denial = {"ok": False, "error": {"code": "access_changed", "detail": "PRIVATE"}}
+        text = lambda data: [{"type": "text", "text": json.dumps(data)}]
+        self.assertEqual(readback.unwrap({"content": text(payload)}), campaign())
+        for document in ({"isError": True, "structuredContent": payload},
+                         {"content": text(denial), "structuredContent": payload},
+                         {**payload, **denial}, {**payload, "error": denial["error"]},
+                         {**payload, "status": 403}, {**payload, "operation": "meter_status"}):
+            with self.subTest(keys=list(document)), self.assertRaises(readback.LedgerError):
+                readback.unwrap(document)
+
+    def test_result_issues_keep_public_codes_without_untrusted_fields(self):
+        saved = campaign()
+        private = "personal-" + "bc" * 32
+        saved.update(status=private, ownerSub=private)
+        results = saved["legs"][0]["results"]
+        results["issues"] = ["inconsistent:reach1_pct", {"code": private, "detail": private}, "invalid:results.surfaces.lts"]
+        output = readback.convert(saved, brief(), "saved.json")
+        self.assertNotIn(private, json.dumps(output))
+        for code in ("inconsistent:reach1_pct", "invalid:results.surfaces.lts", "unrecognized"):
+            self.assertIn(code, " ".join(output["limitations"]))
+        with self.assertRaises(readback.LedgerError):
+            readback.convert(saved, brief(), private + "/saved.json")
+        results["surfaces"][0]["ots"] = {"detail": private}
+        with self.assertRaises(readback.LedgerError):
+            readback.convert(saved, brief(), "saved.json")
+
+    def test_optional_profile_breakdowns_are_separate_from_roster_and_targeting(self):
+        saved = campaign()
+        baseline = readback.convert(saved, brief(), "saved.json")
+        results = saved["legs"][0]["results"]
+        results.update(haveKids={"have_kids": 0.6, "no_kids": 0.3, "unknown": 0.1},
+                       urbanRural={"urban": 0.7, "suburban": 0.2, "rural": 0.1},
+                       incomeBounds={"A": "upper", "B": "middle", "C": "lower"})
+        self.assertEqual(readback.convert(saved, brief(), "saved.json"), baseline)
+        results["issues"] = ["invalid:results." + name for name in ("haveKids", "urbanRural", "incomeBounds")]
+        warnings = readback.convert(saved, brief(), "saved.json")["limitations"]
+        for code in results["issues"]:
+            self.assertIn(code, " ".join(warnings))
+
     def test_saved_campaign_becomes_ledger_scenario_in_documented_units(self):
         output = readback.convert(campaign(), brief(), "campaign-get.json", [3, 7, 11])
         result = output["scenario"]["result"]

@@ -4,13 +4,24 @@ Use this workflow when selecting an effective address program, maximizing Reach 
 
 ## Persist the brief before searching
 
-Keep a local JSON brief and scenario ledger in the client's artifact directory, outside a source checkout. Carry them across turns and reuse valid calculations within this task. Record the country, the city ID from `meter_planning_cities`, inclusive calculation dates, complete audience, spot duration, OTS version and reach model, the Reach frequency and contact basis of the objective, maximum surface count (1–200 per city), required/excluded IDs, budget policy and, for an analog, the planned period. Never store credentials, edit tokens or confirmation tokens.
+Keep a local JSON brief and scenario ledger in the client's artifact directory, outside a source checkout. Carry them across turns and reuse valid calculations within this task. Record the country, the city ID from `meter_planning_cities`, inclusive calculation dates, complete audience, spot duration, OTS version and reach model, the Reach frequency and contact basis of the objective, maximum surface count (1–200 per city), required/excluded IDs, budget policy and, for an analog, the planned period. Use neutral source references. Never store account, group or subscription identifiers, request paths, raw errors, credentials, edit tokens or confirmation tokens.
 
 Interpret "Reach 5+" as the projected unique audience with at least five contacts across the **complete city program**. "At most 80 surfaces" is an upper bound, not a requirement to fill 80 rows. "Estimate the budget yourself" authorizes a disclosed cost estimate; it does not supply a spending cap or change a maximum-Reach objective into lowest cost. Keep missing availability and estimated prices visible.
 
-## Consent and the shared allowance
+## Before the first save
 
-A search spends the API-key owner team's allowance, shared by all users of this connection: each city calculation costs one unit, each inventory page one unit, each suggestion one unit, and each saved roster 1 unit per 100 unique IDs for its ID check (`verificationUnits`); record that check in the scenario's `units` together with the calculation. Before searching, read `meter_planning_limits`, tell the user the planned number of calculations and their cost, and keep a bounded evaluation budget within the remaining 5-hour and 7-day windows. The user's request to plan or calculate a campaign authorizes creating one draft for it; ask before creating further campaigns. Reuse one draft for a search by replacing its city roster with `meter_planning_leg_put`; each replacement resets that city's results and needs the current version and edit token. Campaigns are saved in METER Planning under the team that owns the API key behind this plugin connection; that operator team can see them in the Meter.Planning app. Through the plugin, each user sees only campaigns they created or were given access to. API units come from that team's allowance, shared by all users of the connection.
+Use a current `meter_status` from the requested connection. Sign-in alone grants no country. Stop on pending setup, inconsistent status or a missing country. Follow [diagnostics](diagnostics.md). Tell the user where the campaign will be visible and who spends the units, using the verified `data.planning.group`.
+
+- **Personal group** (`personal`). “Only you will see this campaign in your personal group and use its API allowance.”
+- **Work team** (`work`). “Team members can see this campaign in Planning and share the API allowance. In the plugin you also need ownership or explicit permission for the campaign.”
+
+A request for advice, a cost estimate or a preview alone does not authorize a save. Use one draft when the user requests a saved calculation. Obtain intent for changes, further drafts and additional calculations. Reuse one draft for an authorized search. Explain that replacing the roster clears the city's results. Use the latest version and your own edit lock per [routing](api-routing.md). Preserve separate confirmation for country change, deletion, takeover and external delivery.
+
+### Budget API units
+
+Check `meter_planning_limits` before a series. Bound the search and final validation by both API windows (5 hours and 7 days). Explain the expected spend before proceeding. Each inventory page, suggestion and city calculation costs one unit. Each roster save checks its distinct IDs again. Divide the count by 100 and round up. Checking 150 IDs costs 2 units. Calculating that city adds 1 for a total of 3, excluding prior searches and other operations.
+
+Record successful `verificationUnits` or a refusal's `error.unitsSpent` exactly once in the scenario's `units`. A refusal after that check for 150 IDs costs 2, with no calculation. Count each successful calculation and any other charges once. Keep a separate tally of work outside the scenarios. Unknown spend stays unknown. Compare the result with both windows again. Other members can spend work team units concurrently. Avoid attributing the entire difference to this task.
 
 ## Search complete programs
 
@@ -25,7 +36,9 @@ Report "best among the tested feasible programs", the requested Reach N+, count,
 
 ## Follow-up requests
 
-Reload the retained brief and ledger before answering a follow-up. An XLSX or presentation request reuses the latest final result and exact IDs; it does not restart selection or recalculate. Prices alone do not change media results: recompute the cost model and bind the new cost to the unchanged request before exporting. Changes to audience, period, spot duration, OTS version, reach model or surfaces need new calculations. A different N+ needs that frequency from a retained result or a new calculation; never relabel Reach 1+ as Reach 5+.
+Verify the current connection and access before reusing a brief, campaign or result. If access changes, withhold old data and discard edit and confirmation tokens. Recheck status and the authorized campaign before continuing. Reconcile uncertain writes without replay. Never equate another session's group type with the same membership.
+
+An XLSX or presentation follow-up can reuse the authorized latest final result and exact IDs. Read back the campaign ID, version, roster and settings before export. Do not automatically restart selection or calculation. Price changes only require rebinding the cost model. Changes to audience, period, spot duration, OTS version, reach model or surfaces require new calculations. For a different N+, use that frequency from the verified result or request a new calculation. Never relabel Reach 1+ as Reach 5+.
 
 ## Local helpers
 

@@ -293,11 +293,18 @@ class CampaignLedgerTests(unittest.TestCase):
             module.summarize(ledger)
 
     def test_tokens_credentials_and_v4_ledgers_are_rejected(self):
-        for key in ("editToken", "confirmationToken", "apiKey"):
+        for key in ("editToken", "confirmationToken", "apiKey", "team_id", "groupId", "subject", "beneficiary_sub",
+                    "ownerSub", "subscriptionId", "sub", "detail", "access_token", "email", "keyRef"):
             ledger = fixture()
             row = scenario(ledger, "valid", [1], 0.4)
             row["campaign"][key] = "secret-value"
             with self.subTest(key=key), self.assertRaisesRegex(module.LedgerError, "tokens"):
+                module.summarize(ledger)
+        for ref in ("personal-" + "b3" * 32, "/integration/users/synthetic/personal-access/sub_example", "sub_example"):
+            ledger = fixture()
+            row = scenario(ledger, "valid", [1], 0.4)
+            row["result"]["source_reference"] = ref
+            with self.assertRaisesRegex(module.LedgerError, "private identifiers"):
                 module.summarize(ledger)
         ledger = fixture()
         ledger["schema_version"] = 1

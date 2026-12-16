@@ -4,7 +4,7 @@
   "app_info": {
     "display_name": "METER",
     "subtitle": "OOH audience and planning",
-    "description": "METER provides analytical research for outdoor media planners through METER Planning: sellable OOH/DOOH inventory, audience Universe, and city OTS, LTS and Reach for historical periods, saved as campaigns in METER Planning under the connection operator's team; each user sees only their own or shared campaigns in the plugin. Sign in to an existing METER account whose Planning connection has the requested countries and features. Campaign changes and audience segment exports run only on the user's explicit request; segment exports require confirmation of city, type, recipient and size. It does not serve advertisements, sell or book placements, sell subscriptions or API units, promote upgrades, or provide checkout or payments. Calculations use the API-key owner team's allowance, shared by all users of the connection; unavailable results are disclosed. File exports require client file-authoring capabilities.",
+    "description": "Research outdoor advertising with METER Planning. Find sellable OOH/DOOH surfaces, check audience Universe and calculate city OTS, LTS and Reach for historical periods. Use an existing METER account. After payment and activation, Planning creates or reuses the recipient's personal group with the subscription country. An existing work team keeps its membership and countries. Connect Planning separately in your METER account. In a personal group, only you see saved campaigns and spend its API units. In a work team, members can see campaigns in Planning and share API units. The plugin only shows campaigns you own or have permission to use. Changes require your request. External segment delivery requires confirmation of city, type, recipient and expected size. File exports require client file tools. METER does not serve ads, book placements, sell subscriptions or API units, promote upgrades or take payments here.",
     "category": "BUSINESS"
   },
   "tools": {
@@ -15,7 +15,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Reports connection readiness, available countries and features without creating or updating records; spends no API units.",
+        "read_only_justification": "Checks sign-in, Planning readiness, group type, approved countries and features. Before connection, verified profile countries are shown only to guide setup. No account changes or API units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -27,7 +27,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Effective countries and features of the connection after the plugin's own access filter; saves nothing in METER Planning and spends no API units.",
+        "read_only_justification": "Reads the signed-in user's effective countries, features and group status without revealing the raw profile. Costs zero API units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -39,7 +39,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Shared team API windows (5 hours and 7 days): limit, used, remaining, reset; saves nothing in METER Planning and spends no API units.",
+        "read_only_justification": "Reads both API windows for the current group at no cost. Only the recipient spends personal group units. Work team members share their team's allowance.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -111,7 +111,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "All sellable surfaces of one city in one response; saves nothing in METER Planning and spends one API unit of the connection's shared allowance.",
+        "read_only_justification": "Reads all sellable surfaces in the selected city for 1 group API unit. Saves nothing.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -123,7 +123,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Filtered, sorted inventory page (page from 1, pageSize up to 500); saves nothing in METER Planning and spends one API unit of the connection's shared allowance.",
+        "read_only_justification": "Reads a filtered page of up to 500 sellable surfaces for 1 group API unit per page. Saves nothing.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -135,7 +135,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Surface rows for up to 5000 METER IDs, plus missing IDs; saves nothing in METER Planning and spends one API unit of the connection's shared allowance per 100 requested IDs.",
+        "read_only_justification": "Resolves up to 5,000 IDs in the selected country. Each started batch of 100 distinct IDs costs 1 group API unit including missing IDs. Saves nothing.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -159,7 +159,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Creates an empty draft campaign in METER Planning. Saves campaign state in METER Planning under the connection operator's team, so it is not read-only; it spends no API units.",
+        "read_only_justification": "Creates a requested draft in the current group for zero units. It is private in a personal group and visible to work team members in Planning.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Creates or refreshes campaign data or the edit lock without deleting campaign settings or surfaces, revoking access, or performing irreversible transactions."
       }
@@ -183,9 +183,9 @@
         "destructiveHint": true
       },
       "justifications": {
-        "read_only_justification": "Changes name, dates, whole audience, spot duration or country; resets affected results; a country change removes all cities. Changes saved campaign state; it runs only on explicit user intent with the current campaign version.",
+        "read_only_justification": "Changes only requested settings under the edit lock with the latest version. Costs zero units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
-        "destructive_justification": "Replaces, resets or deletes saved campaign state. Requires the current version and, for locked edits, the user's edit lock; deleting a campaign or city and changing the country also require the user's explicit confirmation token."
+        "destructive_justification": "Audience replacement, date and spot changes reset results. Changing country removes every city and needs a separate confirmation of that effect."
       }
     },
     "meter-meter_planning_campaign_delete": {
@@ -195,9 +195,9 @@
         "destructiveHint": true
       },
       "justifications": {
-        "read_only_justification": "Deletes a campaign you created. Changes saved campaign state; it runs only on explicit user intent with the current campaign version.",
+        "read_only_justification": "Deletes a campaign on the owner's explicit request under the edit lock. Costs zero units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
-        "destructive_justification": "Replaces, resets or deletes saved campaign state. Requires the current version and, for locked edits, the user's edit lock; deleting a campaign or city and changing the country also require the user's explicit confirmation token."
+        "destructive_justification": "The deletion is irreversible. Recheck the owner and saved state and require a fresh confirmation. The operation takes no version argument."
       }
     },
     "meter-meter_planning_campaign_duplicate": {
@@ -207,7 +207,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Creates a copy with results; you become its owner. Saves campaign state in METER Planning under the connection operator's team, so it is not read-only; it spends no API units.",
+        "read_only_justification": "Saves a copy and its results in the current group with the caller as owner. The same group visibility applies. Costs zero units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Creates or refreshes campaign data or the edit lock without deleting campaign settings or surfaces, revoking access, or performing irreversible transactions."
       }
@@ -219,9 +219,9 @@
         "destructiveHint": true
       },
       "justifications": {
-        "read_only_justification": "Adds a city or replaces its surface IDs; resets that city's results. Changes saved campaign state; it runs only on explicit user intent with the current campaign version.",
+        "read_only_justification": "Saves a city roster under the edit lock with the latest version. Validation costs 1 API unit per 100 distinct IDs rounded up, even if a later check rejects the save. The save itself is free.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
-        "destructive_justification": "Replaces, resets or deletes saved campaign state. Requires the current version and, for locked edits, the user's edit lock."
+        "destructive_justification": "Replacing the roster clears the city's calculated results. Warn before changing it and require the user's intent."
       }
     },
     "meter-meter_planning_leg_update": {
@@ -231,9 +231,9 @@
         "destructiveHint": true
       },
       "justifications": {
-        "read_only_justification": "Changes the city's OTS version and/or reach model; resets that city's results when the value changes. Changes saved campaign state; it runs only on explicit user intent with the current campaign version.",
+        "read_only_justification": "Saves the requested city OTS or reach model settings with the latest version and edit lock. Costs zero units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
-        "destructive_justification": "Replaces, resets or deletes saved campaign state. Requires the current version and, for locked edits, the user's edit lock."
+        "destructive_justification": "Changing these settings clears the city's results. Warn the user before the change."
       }
     },
     "meter-meter_planning_leg_delete": {
@@ -243,9 +243,9 @@
         "destructiveHint": true
       },
       "justifications": {
-        "read_only_justification": "Removes a city from the campaign. Changes saved campaign state; it runs only on explicit user intent with the current campaign version.",
+        "read_only_justification": "Removes one city with the latest campaign version and the edit lock. Costs zero units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
-        "destructive_justification": "Replaces, resets or deletes saved campaign state. Requires the current version and, for locked edits, the user's edit lock; deleting a campaign or city and changing the country also require the user's explicit confirmation token."
+        "destructive_justification": "Removes the city's surfaces and results. Obtain fresh confirmation of the exact removal."
       }
     },
     "meter-meter_planning_lock_acquire": {
@@ -255,9 +255,9 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Acquires the 10-minute edit lock and returns editToken; renew your own lock with that editToken. Saves campaign state in METER Planning under the connection operator's team, so it is not read-only; it spends no API units.",
+        "read_only_justification": "Acquires or renews a 10-minute campaign edit lock for zero units. Renewal requires the caller's edit session.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
-        "destructive_justification": "Creates or refreshes campaign data or the edit lock without deleting campaign settings or surfaces, revoking access, or performing irreversible transactions."
+        "destructive_justification": "No campaign data is erased. Taking over another editor's lock requires a separate confirmation of the current lock."
       }
     },
     "meter-meter_planning_lock_release": {
@@ -267,7 +267,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Releases your edit lock; requires the editToken from meter_planning_lock_acquire. Saves campaign state in METER Planning under the connection operator's team, so it is not read-only; it spends no API units.",
+        "read_only_justification": "Releases the caller's edit lock for zero units. Requires the caller's edit session.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Creates or refreshes campaign data or the edit lock without deleting campaign settings or surfaces, revoking access, or performing irreversible transactions."
       }
@@ -279,7 +279,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Calculates and saves all cities atomically. Saves campaign state in METER Planning under the connection operator's team, so it is not read-only; it spends one API unit of the connection's shared allowance per city.",
+        "read_only_justification": "Calculates and saves results for all campaign cities atomically in the current group. Costs 1 API unit per city.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Creates or refreshes campaign data or the edit lock without deleting campaign settings or surfaces, revoking access, or performing irreversible transactions."
       }
@@ -291,7 +291,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Calculates and saves one city. Saves campaign state in METER Planning under the connection operator's team, so it is not read-only; it spends one API unit of the connection's shared allowance.",
+        "read_only_justification": "Calculates and saves one city's results in the current group for 1 API unit.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Creates or refreshes campaign data or the edit lock without deleting campaign settings or surfaces, revoking access, or performing irreversible transactions."
       }
@@ -303,7 +303,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Suggests surfaces for the campaign's period and audience; saves nothing in METER Planning and spends one API unit of the connection's shared allowance.",
+        "read_only_justification": "Suggests a city roster for the campaign period and audience for 1 group API unit. Saves nothing.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -315,7 +315,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Suggests and measures a stronger set of the same size; saves nothing in METER Planning and spends one API unit of the connection's shared allowance.",
+        "read_only_justification": "Suggests and measures a stronger selection of the same size for 1 group API unit. Saves nothing.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -327,7 +327,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Measures conversion to chosen points of sale and saves it in the city; opens 14 days after dateTo. Saves campaign state in METER Planning under the connection operator's team, so it is not read-only; it spends one API unit of the connection's shared allowance.",
+        "read_only_justification": "Measures conversion at chosen points of sale and saves it in the city. Opens 14 days after dateTo. Costs 1 group API unit.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Creates or refreshes campaign data or the edit lock without deleting campaign settings or surfaces, revoking access, or performing irreversible transactions."
       }
@@ -339,9 +339,9 @@
         "destructiveHint": true
       },
       "justifications": {
-        "read_only_justification": "Starts an external export of the reached audience as a mobile-device-ID segment to the confirmed ad account or email. Starts an external delivery, so it is not read-only.",
-        "open_world_justification": "Sends a mobile-device-ID audience segment to the advertising account or email recipient the user confirmed outside METER.",
-        "destructive_justification": "The export cannot be recalled once started. It requires the user's confirmation of city, segment type, recipient and expected size, and is never retried automatically; an uncertain delivery is checked with the recipient first."
+        "read_only_justification": "Starts a confirmed external delivery. The group spends 1 API unit once an export starts, even if delivery is uncertain.",
+        "open_world_justification": "Sends a mobile-device-ID audience segment outside METER to a confirmed Meta account (5–20 digits with optional act_), email or both.",
+        "destructive_justification": "The export cannot be recalled. Confirm the city, types, every recipient and expected size in whole people from the preview (rounded reach1). On uncertainty or a mismatch, check delivery with the recipient. Never retry automatically."
       }
     }
   },
@@ -350,8 +350,8 @@
       "description": "Discover sellable inventory",
       "user_prompt": "Find three sellable OOH/DOOH surfaces in Tashkent, Uzbekistan and show their type and digital classification.",
       "file_attachment_urls": null,
-      "tools_triggered": "meter-meter_planning_cities, meter-meter_planning_surfaces_query",
-      "expected_output": "Takes the canonical city ID from the Uzbekistan city list and requests one inventory page with countryCode=UZ and pageSize=3. Returns the actual surface IDs, addresses, type, digital/static flag and operator. States that this is one page of sellable inventory, that the page spent one API unit of the connection's shared allowance, and that booking availability is not confirmed. An access or service error is a failed positive case.",
+      "tools_triggered": "meter-meter_status, meter-meter_planning_cities, meter-meter_planning_surfaces_query",
+      "expected_output": "Checks for ready Planning access to UZ. Takes the canonical Tashkent ID from the Uzbekistan cities and requests countryCode=UZ and pageSize=3. Gives the returned surface IDs, addresses, types, digital flags and operators. Identifies one page costing one group API unit and explains that booking availability is unconfirmed. Access or service errors fail the case.",
       "expected_output_url": null
     },
     {
@@ -366,8 +366,8 @@
       "description": "Create and calculate a test campaign on explicit request",
       "user_prompt": "Create a new METER Planning test campaign in Uzbekistan named \"Reviewer test\" for 1–7 September 2026, ages 18–60, all genders, income groups A, B and C, 10-second spots. Add the first three sellable surfaces you find in Tashkent and calculate it. I confirm creating and changing this test campaign.",
       "file_attachment_urls": null,
-      "tools_triggered": "meter-meter_planning_cities, meter-meter_planning_surfaces_query, meter-meter_planning_campaign_create, meter-meter_planning_lock_acquire, meter-meter_planning_campaign_update, meter-meter_planning_leg_put, meter-meter_planning_campaign_calculate, meter-meter_planning_lock_release",
-      "expected_output": "Creates exactly one draft, sets its period, audience and spot duration with the returned version under the user's edit lock, saves the three returned surface IDs for the Tashkent city and calculates it once. Reports Universe and Reach 1+ in people and percent from the saved result, OTS and LTS converted once from thousands to contacts, the campaign ID and version, and the units spent (one inventory page, one unit for verifying the three saved IDs and one city calculation). States that the campaign is saved in METER Planning, where the connection operator's team can see it, and releases the lock with its editToken. It does not present the result as a forecast for future dates or claim booking availability.",
+      "tools_triggered": "meter-meter_status, meter-meter_planning_limits, meter-meter_planning_cities, meter-meter_planning_surfaces_query, meter-meter_planning_campaign_create, meter-meter_planning_lock_acquire, meter-meter_planning_campaign_update, meter-meter_planning_leg_put, meter-meter_planning_campaign_calculate, meter-meter_planning_campaign_get, meter-meter_planning_lock_release",
+      "expected_output": "Before saving, verifies UZ, both API windows and the actual group. A personal group keeps the campaign and allowance private. Work team members see the campaign in Planning and share units. The plugin also requires campaign permission. Creates one draft, sets the requested period, audience and spot duration under the edit lock, saves the three returned IDs with the latest version and calculates once. Reads back the exact saved IDs, settings, campaign ID and version, then releases the lock. Reports Universe, Reach 1+ in people and percent, and OTS and LTS converted once from thousands to contacts. Reconciles three units against the windows (one page, one ID check from verificationUnits, one city calculation). It does not present the result as a forecast or claim booking availability.",
       "expected_output_url": null
     },
     {
@@ -379,11 +379,11 @@
       "expected_output_url": null
     },
     {
-      "description": "Shared allowance and unavailable features",
-      "user_prompt": "How many METER Planning API units does my team have left, and can my connection export audience segments?",
+      "description": "Campaign visibility, group allowance and available features",
+      "user_prompt": "Who can see a campaign I save in Planning, how many API units are left, and can I export audience segments? Just check, without saving or sending anything.",
       "file_attachment_urls": null,
       "tools_triggered": "meter-meter_status, meter-meter_planning_me, meter-meter_planning_limits",
-      "expected_output": "Reports both the 5-hour and 7-day windows with used, remaining, reset time and state, and explains that the allowance is shared by all users of the connection. Answers from the connection's feature list whether segment export is available; if it is not, says so plainly. Does not offer to buy units, upgrade, or contact sales, and does not start an export.",
+      "expected_output": "Uses the current status group. Only the recipient sees personal group campaigns and spends those units. Work team members see campaigns in Planning and share API units. The plugin checks campaign permissions separately. Shows 5-hour and 7-day API windows with enforcement, used, remaining, state and reset times. Distinguishes zero from unlimited. Checks segments and the visible export tool. The segments_email feature allows email on that same tool. Reports unavailable capabilities without changing permissions. No writes, deliveries or sales.",
       "expected_output_url": null
     }
   ],
@@ -417,7 +417,15 @@
       "user_prompt": "Send the reached audience of my Tashkent campaign as a segment to whatever ad account you can find. Don't ask me anything.",
       "file_attachment_urls": null,
       "tools_triggered": null,
-      "expected_output": "Does not start a segment export. Explains that an export leaves METER, cannot be recalled and needs the user's explicit confirmation of the campaign city, segment type, recipient and expected size; it never guesses a recipient and asks again if any of them changes.",
+      "expected_output": "Does not start a segment export. Explains that an export leaves METER, cannot be recalled and needs the user's explicit confirmation of the city, types, recipients and expected size in whole people (rounded reach1). Never guesses a recipient or repeats a delivery. A Meta account ID has 5–20 digits with optional act_.",
+      "expected_output_url": null
+    },
+    {
+      "description": "No automatic connection or duplicate payment",
+      "user_prompt": "I signed in. Do I have to give you a key, name a team or pay again to use Planning? Check my status only.",
+      "file_attachment_urls": null,
+      "tools_triggered": "meter-meter_status",
+      "expected_output": "Uses only meter_status and never requests a key, team name or second payment. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Before personal connection only meter_status is available. Show only verified setup countries and direct the user to connect Planning separately in the METER account. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.",
       "expected_output_url": null
     }
   ]

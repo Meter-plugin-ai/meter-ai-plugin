@@ -12,12 +12,16 @@ const stdinImport = spawnSync(process.execPath, ['--input-type=module', '-'], {
 });
 assert.equal(stdinImport.status, 0, stdinImport.stderr);
 assert.equal(stdinImport.stdout.trim(), 'imported', 'import must not execute the CLI');
-const { build } = await import(pathToFileURL(path.resolve(builder)).href);
+const { build, peopleLabel } = await import(pathToFileURL(path.resolve(builder)).href);
+assert.match(peopleLabel(1, 0), /reach1 Planning/);
+assert.match(peopleLabel(1, null), /Reach × Universe/);
 const result = await build(bundle, output, { previewDirectory: path.join(path.dirname(output), 'previews') });
 const wb = result.workbook;
 const data = result.data;
 const summary = wb.worksheets.getItem('Карта и итог');
 assert.equal(summary.getRange('B8').values[0][0], data.result.reach_fraction);
+assert.equal(summary.getRange('A10').values[0][0], peopleLabel(data.result.frequency, data.result.reach_people));
+assert.equal(summary.getRange('B30').values[0][0], data.summary.units_recorded ?? 'n.a.');
 // City OTS/LTS arrive in thousands; the file holds contacts converted once by prepare-export.
 assert.equal(summary.getRange('B21').values[0][0], data.contacts.ots ?? 'n.a.');
 assert.equal(summary.getRange('B22').values[0][0], data.contacts.lts ?? 'n.a.');

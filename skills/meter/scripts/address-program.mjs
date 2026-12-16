@@ -21,7 +21,7 @@ const contacts = value => {
 export const surfaceMetricLabel = (key, units) => units && units !== 'unverified'
   ? `${key.toUpperCase()} поверхности: контакты за расчётный период`
   : `${key.toUpperCase()} поверхности: значение Planning, масштаб не подтверждён`;
-export const peopleLabel = frequency => frequency === 1
+export const peopleLabel = (frequency, reachPeople) => frequency === 1 && reachPeople != null
   ? 'Охват 1+: люди (reach1 Planning)'
   : `Охват ${frequency}+: люди, расчётно (Reach × Universe)`;
 export const audienceText = a => [`${a.gender}, ${a.ageFrom}–${a.ageTo}, доход ${a.income.join('')}`,
@@ -90,7 +90,7 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
     ['Город (ID Planning)', text(p.city)], ['Расчётный период с', new Date(p.dateFrom + 'T00:00:00Z')], ['Расчётный период по', new Date(p.dateTo + 'T00:00:00Z')],
     ['Аудитория', text(audienceText(p.audience))],
     ['Поверхности', ids.length], [`Reach ${data.summary.frequency}+ (${data.summary.contact_basis.toUpperCase()}) города`, data.result.reach_fraction],
-    ['Universe этого расчёта', data.result.universe], [peopleLabel(data.summary.frequency), people],
+    ['Universe этого расчёта', data.result.universe], [peopleLabel(data.summary.frequency, people), people],
     ['Методика', text(data.summary.methodology)], ['Параметры кампании', text(controlsOf(p))],
     ['Карта: нанесено / выбрано', `${data.map.mapped_ids.length} / ${ids.length}`],
     ['ID без читаемой точки на карте', text(data.map.unmapped_ids.join(', ') || 'нет')],
@@ -115,7 +115,7 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
   style(summary, `A2:N${summaryLast}`);
   summary.getRange(`A2:B${summaryLast}`).values = info;
   summary.getRange('A2').format.font = { name: 'Arial', size: 15, bold: true, color: '#390050' };
-  summary.getRange('A3:A20').format.columnWidth = 34;
+  summary.getRange('A3:A20').format.columnWidth = 42;
   summary.getRange('B3:B20').format.columnWidth = 96;
   summary.getRange('B12:B18').format.wrapText = true;
   summary.getRange('B12').format.rowHeight = 56;
@@ -141,10 +141,12 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
   addresses.getRange('A4').values = [[text(data.surface_metrics_source_reference ? `OTS/LTS поверхностей: ${data.surface_metrics_source_reference}` + (data.surface_metrics_scale_evidence ? `; масштаб: ${data.surface_metrics_scale_evidence}` : '') : 'OTS/LTS поверхностей: данные не предоставлены')]];
   addresses.getRange('A5:N5').values = [['№','ID','Адрес','Оператор','Тип','Формат','OOH / DOOH','Сторона','Предупреждения','Наличие','Широта','Долгота', surfaceMetricLabel('ots', data.surface_metrics_units), surfaceMetricLabel('lts', data.surface_metrics_units)]];
   header(addresses, 'A5:N5');
+  addresses.getRange('A5:N5').format.rowHeight = 54;
   addresses.getRange(`A${start}:N${last}`).values = data.rows.map(r => [r.seq, text(r.id), text(r.metadata.address || 'нет адреса в источнике'), text(r.metadata.owner), text(r.metadata.type), text(r.metadata.dimension), r.media_class === 'digital' ? 'DOOH' : 'OOH', text(r.metadata.side), text(r.warnings.join('; ')), 'не подтверждено', r.coordinates?.lat ?? null, r.coordinates?.lng ?? null, contacts(r.metrics?.ots), contacts(r.metrics?.lts)]);
   const widths = [6,16,62,20,20,15,14,10,52,22,14,14,22,22];
   widths.forEach((w, i) => addresses.getRangeByIndexes(4, i, ids.length + 1, 1).format.columnWidth = w);
   addresses.getRange(`B${start}:B${last}`).setNumberFormat('@');
+  addresses.getRange(`A${start}:A${last}`).format.horizontalAlignment = 'center';
   addresses.getRange(`C${start}:J${last}`).format.wrapText = true;
   addresses.getRange(`A${start}:L${last}`).format.rowHeight = 52;
   data.rows.forEach((r, i) => addresses.getRange(`A${start + i}:L${start + i}`).format.rowHeight = Math.max(52, Math.ceil(Math.max(String(r.metadata.address || '').length / 55, r.warnings.join('; ').length / 45)) * 17 + 14));

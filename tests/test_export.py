@@ -41,6 +41,13 @@ def write_tiles(directory, groups, zoom=12):
 
 
 class ExportPreparationTests(unittest.TestCase):
+    def test_account_fields_are_rejected_before_preparing_an_export(self):
+        for key in ("sub", "team_id", "subscriptionId", "email", "editToken", "detail"):
+            ledger, model = fixture()
+            model["records"][0][key] = "synthetic-private"
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "account fields"):
+                export.prepare(ledger, model)
+
     def test_city_contacts_convert_planning_thousands_once_and_keep_zero_and_missing(self):
         ledger, model = fixture()
         final = ledger["scenarios"][0]

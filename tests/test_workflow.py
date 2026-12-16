@@ -84,18 +84,18 @@ def fixture():
                              ("smaller79", list(range(2, 81)), 0.42),
                              ("economy60", list(range(1, 61)), 0.39)):
         priced = budget.calculate({**model, "selected_ids": ids})
-        ledger["scenarios"].append({"name": name, "purpose": "search", "status": "ok", "units": 1,
+        ledger["scenarios"].append({"name": name, "purpose": "search", "status": "ok", "units": 2,
             "request": {**deepcopy(parameters), "surfaceIds": ids}, "cost": priced["ledger_cost"],
             "campaign": {"id": CAMPAIGN_ID, "version": 10 + len(ledger["scenarios"])},
             "result": {"scope": "city", "frequency": 5, "contact_basis": "ots", "reach_fraction": reach, "universe": 1267819,
                        "ots": 4821.5, "lts": 912.3, "contact_units": "thousands",
                        "calculated_at": STAMP, "source_reference": name + "-synthetic-response.json"}})
-    ledger["scenarios"].append({"name": "failed78", "purpose": "search", "status": "error", "units": 0,
+    ledger["scenarios"].append({"name": "failed78", "purpose": "search", "status": "error", "units": 1,
         "request": {**deepcopy(parameters), "surfaceIds": list(range(1, 79))},
-        "failure": {"recorded_at": STAMP, "source_reference": "synthetic-timeout.json"}})
+        "failure": {"recorded_at": STAMP, "source_reference": "synthetic-refusal-after-verification.json"}})
     winner = campaign.summarize(ledger)["best"]
     final = deepcopy(next(s for s in ledger["scenarios"] if s["name"] == winner["name"]))
-    final.update(name="final79", purpose="final_validation")
+    final.update(name="final79", purpose="final_validation", campaign={"id": CAMPAIGN_ID, "version": 13})
     final["result"].update(universe=1300000, source_reference="final79-synthetic-response.json")
     ledger["scenarios"].append(final)
     ledger["final_scenario"] = "final79"
@@ -116,7 +116,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(summary["best"]["projected_people"], 546000)
         self.assertEqual(bundle["result"]["universe"], 1300000)
         self.assertEqual(bundle["contacts"]["ots"], 4821500)
-        self.assertEqual(summary["units_recorded"], 4)  # three priced searches, a failed call, final
+        self.assertEqual(summary["units_recorded"], 9)  # four checks + calculations, one refusal after a check
+        self.assertEqual(bundle["campaign"], {"id": CAMPAIGN_ID, "version": 13})
         self.assertEqual(bundle["budget"]["total"]["base"], "127468000.00")
         self.assertEqual(bundle["budget"]["ledger_cost"], ledger["scenarios"][-1]["cost"])
         self.assertEqual([r["id"] for r in bundle["rows"]], model["selected_ids"])
@@ -127,6 +128,31 @@ class WorkflowTests(unittest.TestCase):
         normalized = budget.calculate(model)
         self.assertEqual(normalized["excluded_ids"], [81, 82])
         self.assertEqual(len(normalized["eligible_ids"]), 80)
+
+    def test_150_id_verification_and_refusal_are_counted_once_per_attempt(self):
+        ledger, _ = fixture()
+        ids = list(range(1, 151))
+        ledger["inventory"]["eligible_ids"] = ids
+        ledger["brief"]["constraints"].update(max_surfaces=150, excluded_ids=[])
+        ledger["brief"]["budget_mode"] = "none"
+        failed, final = ledger["scenarios"][-2:]
+        ledger["scenarios"] = [failed, final]
+        final.pop("cost")
+        final["name"] = ledger["final_scenario"] = "final150"
+        operation = "meter_planning_leg_put"
+        for row, response in ((failed, {"ok": False, "error": {"code": "stale_write", "unitsSpent": 2}}),
+                              (final, {"ok": True, "data": {}, "verificationUnits": 2})):
+            row["request"]["surfaceIds"] = ids
+            outcome = diagnostics.classify({"layer": "tool_result", "tool": operation, "observed_at": STAMP,
+                "response": {"structuredContent": {"operation": operation, **response}}})
+            row["units"] = outcome["safe_evidence"]["units_spent"]
+        final["units"] += 1  # Only the successful save was followed by a city calculation.
+        summary = campaign.summarize(ledger)
+        self.assertEqual((failed["units"], final["units"], summary["units_recorded"]), (2, 3, 5))
+        self.assertTrue(summary["final_confirmed"])
+        self.assertEqual(summary["best"]["surface_ids"], ids)
+        failed["units"] = None
+        self.assertIsNone(campaign.summarize(ledger)["units_recorded"])
 
     def test_new_process_followups_reuse_state_without_adding_calculation_attempts(self):
         ledger, model = fixture()

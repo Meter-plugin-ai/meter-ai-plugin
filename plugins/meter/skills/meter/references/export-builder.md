@@ -12,7 +12,7 @@ Preserve the campaign `country` and inventory `cntry` ISO alpha-2 identifiers (p
 
 Preparation/verification need Python 3.10+. Maps additionally need Pillow 10.1+ and a local Unicode font for non-ASCII labels. XLSX authoring needs Node.js and the client's available `@oai/artifact-tool`. In Codex follow the spreadsheet skill and dependency loader: copy `address-program.mjs` into a writable task directory and make the host runtime resolvable there. Do not modify the installed plugin or hardcode a user's runtime path. The plugin installs no dependencies. If this runtime is unavailable in another client, use its spreadsheet tools with the prepared data and [export contract](excel-export.md); disclose unsupported file/map features.
 
-Helpers read local JSON and write only new explicitly named local outputs. Existing bundle directories/workbooks are rejected. They never fetch tiles, make network requests, install packages, call METER or send coordinates elsewhere. Retain raw source files separately; workbooks contain selected metadata and references rather than account/session dumps. Source provenance and attribution are client-reported, not authenticated by the helpers.
+Helpers read local JSON and write only new explicitly named local outputs. Existing bundle directories/workbooks are rejected. They never fetch tiles, make network requests, install packages, call METER or send coordinates elsewhere. Verify access before using saved data. Keep only authorized campaign and inventory evidence, with neutral file references. Exclude personal profiles, group and subscription IDs, credentials, session tokens, request paths and raw errors. The helpers cannot authenticate source provenance, attribution or current access.
 
 ### Optional contact metrics
 

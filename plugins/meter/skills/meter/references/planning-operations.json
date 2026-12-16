@@ -2,18 +2,19 @@
   "schema_version": 1,
   "source": "https://api.planning.meter.ad/docs/ru#methods",
   "base_path": "/api/v1",
-  "units": "Units come from the API-key owner team's allowance, shared by all users of this METER Planning connection. 0 means the documented method spends no API units. meter_planning_leg_put saves for free but first resolves the submitted IDs (1 unit per 100 unique IDs, reported as verificationUnits).",
+  "units": "Each Planning group has 5-hour and 7-day API windows. Only the recipient spends personal group units. Members share work team units. The leg_put save is free. Verification costs 1 unit per 100 distinct IDs rounded up, reported as verificationUnits or unitsSpent after a later refusal.",
   "effects": {
     "read": "Reads or suggests data; saves nothing in Planning",
-    "write": "Creates or saves campaign state or results",
-    "destructive": "Replaces, resets or deletes saved campaign state",
+    "write": "Creates or saves campaign state, results or edit locks. Some writes clear saved results.",
+    "destructive": "Deletes a campaign or city",
     "external": "Starts an irreversible delivery outside METER"
   },
   "status_tool": {
     "tool": "meter_status",
     "effect": "read",
     "units": 0,
-    "description": "Connection and access diagnostics; local license branch for users without access"
+    "description": "Read-only sign-in and Planning status. Before connection, verified countries under planning are for display only. Data requires ready, an active personal profile and effective countries.",
+    "destructive_hint": false
   },
   "operations": [
     {
@@ -23,6 +24,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -30,7 +32,7 @@
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": null,
-      "description": "Effective countries and features of the connection after the plugin's own access filter"
+      "description": "Countries and features available to the signed-in user after access checks"
     },
     {
       "tool": "meter_planning_limits",
@@ -39,6 +41,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -46,7 +49,7 @@
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": null,
-      "description": "Shared team API windows (5 hours and 7 days): limit, used, remaining, reset"
+      "description": "Current group API windows (5 hours and 7 days), personal or shared within a work team"
     },
     {
       "tool": "meter_planning_countries",
@@ -55,6 +58,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -71,6 +75,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -87,6 +92,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -103,6 +109,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": "conversion",
       "conditional_features": [],
       "lock_protected": false,
@@ -119,6 +126,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -135,6 +143,7 @@
       "units": 1,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -151,6 +160,7 @@
       "units": 1,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -167,6 +177,7 @@
       "units": "per_100_ids",
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -174,7 +185,7 @@
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": "countryCode",
-      "description": "Surface rows for up to 5000 METER IDs, plus missing IDs"
+      "description": "Resolve up to 5000 IDs by country. Count distinct requested IDs including missing IDs."
     },
     {
       "tool": "meter_planning_campaigns_list",
@@ -183,6 +194,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -199,6 +211,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "write",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -206,7 +219,7 @@
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": "country",
-      "description": "Creates an empty draft campaign in METER Planning"
+      "description": "Creates an empty draft in your personal group or in your work team, visible there to team members"
     },
     {
       "tool": "meter_planning_campaign_get",
@@ -215,6 +228,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -230,14 +244,15 @@
       "path": "/campaigns/{campaignId}",
       "units": 0,
       "verification_units": null,
-      "effect": "destructive",
+      "effect": "write",
+      "destructive_hint": true,
       "feature": null,
       "conditional_features": [],
       "lock_protected": true,
       "edit_token": "required",
       "takes_version": true,
       "explicit_intent": "when:country",
-      "country_argument": null,
+      "country_argument": "country",
       "description": "Changes name, dates, whole audience, spot duration or country; resets affected results; a country change removes all cities"
     },
     {
@@ -247,6 +262,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "destructive",
+      "destructive_hint": true,
       "feature": null,
       "conditional_features": [],
       "lock_protected": true,
@@ -263,6 +279,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "write",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -270,7 +287,7 @@
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": null,
-      "description": "Creates a copy with results; you become its owner"
+      "description": "Copies a campaign and its results in the current group. You own the copy."
     },
     {
       "tool": "meter_planning_leg_put",
@@ -278,7 +295,8 @@
       "path": "/campaigns/{campaignId}/legs/{city}",
       "units": 0,
       "verification_units": "per_100_unique_ids",
-      "effect": "destructive",
+      "effect": "write",
+      "destructive_hint": true,
       "feature": null,
       "conditional_features": [],
       "lock_protected": true,
@@ -294,7 +312,8 @@
       "path": "/campaigns/{campaignId}/legs/{city}",
       "units": 0,
       "verification_units": null,
-      "effect": "destructive",
+      "effect": "write",
+      "destructive_hint": true,
       "feature": null,
       "conditional_features": [
         "ots_switch",
@@ -314,6 +333,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "destructive",
+      "destructive_hint": true,
       "feature": null,
       "conditional_features": [],
       "lock_protected": true,
@@ -330,6 +350,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "write",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -337,7 +358,7 @@
       "takes_version": false,
       "explicit_intent": "when:takeover",
       "country_argument": null,
-      "description": "Acquires the 10-minute edit lock and returns editToken; renew your own lock with that editToken (without it the server treats you as another holder)"
+      "description": "Acquires the 10-minute edit lock and returns editToken. Use that token for protected writes, renewal and release"
     },
     {
       "tool": "meter_planning_lock_release",
@@ -346,6 +367,7 @@
       "units": 0,
       "verification_units": null,
       "effect": "write",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [],
       "lock_protected": false,
@@ -362,6 +384,7 @@
       "units": "per_city",
       "verification_units": null,
       "effect": "write",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [
         "long_period",
@@ -382,6 +405,7 @@
       "units": 1,
       "verification_units": null,
       "effect": "write",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [
         "long_period",
@@ -402,6 +426,7 @@
       "units": 1,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": "generate",
       "conditional_features": [
         "long_period",
@@ -422,6 +447,7 @@
       "units": 1,
       "verification_units": null,
       "effect": "read",
+      "destructive_hint": false,
       "feature": null,
       "conditional_features": [
         "long_period",
@@ -442,6 +468,7 @@
       "units": 1,
       "verification_units": null,
       "effect": "write",
+      "destructive_hint": false,
       "feature": "conversion",
       "conditional_features": [],
       "lock_protected": false,
@@ -458,6 +485,7 @@
       "units": 1,
       "verification_units": null,
       "effect": "external",
+      "destructive_hint": true,
       "feature": "segments",
       "conditional_features": [
         "segments_email"
@@ -467,7 +495,7 @@
       "takes_version": false,
       "explicit_intent": "always",
       "country_argument": null,
-      "description": "Starts an external export of the reached audience as a mobile-device-ID segment to the confirmed ad account or email; an unknown delivery (segment_delivery_unknown) is checked with the recipient, never resent automatically"
+      "description": "Exports mobile-device IDs to a confirmed Meta account (5–20 digits with optional act_), email or both. Confirm the city, types, recipients and preview size in people (rounded reach1). Never resend automatically."
     }
   ]
 }

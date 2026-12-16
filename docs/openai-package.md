@@ -1,8 +1,25 @@
 # METER for ChatGPT and Codex
 
-Use an existing METER account to research sellable OOH/DOOH inventory, calculate audience Universe and city OTS, LTS and Reach for historical periods in saved METER Planning campaigns, and prepare analytical address programs from validated results. Access depends on the signed-in account's existing access and on the countries and features of its Planning connection. Campaigns are saved in METER Planning under the team that owns the connection's API key: that operator team sees them in the Meter.Planning app, while each plugin user sees only their own or shared campaigns. Calculations spend that team's API units, shared by all users of the connection. Installing this package does not grant service or data access.
+Find sellable OOH/DOOH inventory, calculate audience Universe and city OTS, LTS and Reach for historical periods, and prepare address programs from validated campaigns.
 
-This plugin does not sell subscriptions or API units, promote upgrades, provide checkout or payments, buy or book placements, or serve advertisements. If a capability is unavailable, explain the existing-access limitation and contact the account administrator. For temporary entitlement-verification failure, retry later; repeat OAuth sign-in only for an authentication failure.
+Use an existing METER account. Installation and OAuth sign-in grant no additional data access. The plugin provides analytical planning only. It cannot buy or book placements, serve ads, sell subscriptions or units, offer upgrades or take payments.
+
+## Connect Planning
+
+After payment and activation, Planning registers the recipient and creates or reuses a personal group with the subscription country. A renewal keeps the same group and saved campaigns. If you already belong to a work team, you stay there. Your subscription does not change your colleagues' permissions. If your team lacks the country, contact METER support.
+
+Connect Planning separately in your METER account. You never need to paste a key, name a team or pay again to connect. Ask “Check my Planning status and available countries.” While a profile or country is being checked, wait for confirmation. A country shown during setup becomes usable only after Planning verifies your personal connection and lists it as available.
+
+## Who can see my campaigns?
+
+| Your group | Saved campaigns in Planning | API units |
+| --- | --- | --- |
+| Personal group | Only you can see them. | Only you use the allowance. |
+| Work team | Members of your work team can see them. | Members share the allowance. |
+
+The plugin checks each campaign separately. You can open campaigns you own or have permission to use. Before saving, the assistant explains visibility and expected costs. Both 5-hour and 7-day windows apply. For example, verifying 150 distinct surfaces costs 2 units. Calculating one city costs 1 more. Inventory searches and suggestions count separately. A rejected save can still cost the units used for verification.
+
+Only repeat OAuth sign-in after authentication failure. For missing access ask your METER administrator. If verification is temporarily unavailable, check status later. Withhold earlier data if access changes. An exhausted allowance requires waiting for the reported local reset time. Disabled API access requires the group administrator.
 
 ## Codex installation
 
@@ -15,17 +32,19 @@ codex plugin add meter@meter-public
 
 Open a new task after installation so the client loads the current plugin's skills and tools. Complete the normal METER OAuth flow when prompted. In Codex, select the METER plugin from the Plugins UI; do not use Claude-specific slash commands. If you already have an older METER integration, choose one connection for a task so obsolete or duplicate tools are not mistaken for this package.
 
-The configured server is `https://mcp.meter.ad/meter/mcp`. No API key, server process, database access, port forwarding or environment variables are needed for this public package.
+The configured server is `https://mcp.meter.ad/meter/mcp`. The service handles the personal Planning connection. No local server, environment variables or port forwarding are needed.
 
 ## Connection diagnostics
 
 For missing tools, multiple METER entries, failed calls or version questions, use the [diagnostics guide](../skills/meter/references/diagnostics.md). Identify this package's connection before using a prefixed tool. A separate QA connector or conversation result is not an installed duplicate. The embedded version resource identifies the containing files; the installed package, loaded skill and MCP server versions require their own observations. The optional local classifier reads one retained snapshot without network calls, retries or changes to the client.
 
+When a calculation is blocked, check all `error.issues[]` for the period, missing features, city settings, roster, saved calculation or conversion date. Agree on any changes before spending units. A missing or stale `editToken` can cause `lock_held` on your own write. Re-read the campaign and check the current edit session. Never take over your own lock. After an uncertain acquisition, only that session may use `error.editToken` to renew or release the same lock after checking access. Keep it private. If unsure, wait for release or expiry.
+
 ## ChatGPT preparation
 
-The bundled [reviewer runbook](../docs/reviewer-test-runbook.md) contains the exact submitted prompts and expected behavior.
+The bundled [reviewer runbook](../docs/reviewer-test-runbook.md) contains the prepared prompts and expected behavior. Before personal connection only `meter_status` is available. With all tool permissions, expect 24 tools without optional features or 28 tools with `conversion`, `generate` and `segments`, including status. Keep production permissions unchanged. Use synthetic local cases for inaccessible tools.
 
-METER's complete OpenAI package includes listing text, logo, the public MCP endpoint and the bundled skill. The publisher uploads the complete `meter-chatgpt-VERSION.zip` to the existing OpenAI plugin, verifies the imported metadata and MCP connection, completes review, and publishes the approved version. Uploading the standalone skills archive alone does not deliver branding or connect the service. This repository is not evidence of directory approval.
+Merge this client into `main` only after the live MCP has switched to the Planning catalog. Submission and publication each require separate authorization. The complete `meter-chatgpt-VERSION.zip` includes listing text, logo, the public MCP endpoint and the bundled skill. The standalone skill omits branding and the connection configuration.
 
 For a development connection, use ChatGPT's supported custom MCP/plugin setup and complete OAuth. Then attach METER to the conversation and run the prompts below. Access to custom development connections depends on the workspace and account. Do not assume installing the Codex marketplace automatically creates a ChatGPT connection.
 

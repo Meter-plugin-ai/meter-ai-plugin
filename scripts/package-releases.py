@@ -29,12 +29,10 @@ skill_root = openai / "skills/meter"
 skills_files = {str(p.relative_to(skill_root)): p for p in skill_root.rglob("*") if p.is_file()}
 if (root / "LICENSE").is_file():
     skills_files["LICENSE"] = root / "LICENSE"
-claude_files = {}
-for directory in ("skills", "assets", "docs"):
-    for p in (root / directory).rglob("*"):
-        if p.is_file():
-            claude_files[str(p.relative_to(root))] = p
-for name in (".claude-plugin/plugin.json", ".mcp.json", "README.md", "NOTICE", "SECURITY.md", "chatgpt-app-submission.json"):
+# The generated package already identifies the public skills, assets and shared guides.
+claude_files = {name: root / name for name in codex_files if name.startswith(("skills/", "assets/", "docs/"))}
+for name in (".claude-plugin/plugin.json", ".mcp.json", "README.md", "NOTICE", "SECURITY.md", "chatgpt-app-submission.json",
+             "docs/openai-package.md", "docs/openai-review-findings.md", "docs/openai-submission.md", "docs/reviewer-guide.md"):
     claude_files[name] = root / name
 if (root / "LICENSE").is_file():
     claude_files["LICENSE"] = root / "LICENSE"
@@ -46,6 +44,8 @@ for label, files in (("codex", codex_files), ("chatgpt", codex_files), ("openai-
     archive = out / f"meter-{label}-{version}.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for name, p in sorted(files.items()):
+            if p.resolve() != p:
+                raise ValueError("Symlinks are not accepted in release archives")
             content = p.read_bytes()
             if label == "chatgpt" and name == ".codex-plugin/plugin.json":
                 manifest = json.loads(content)
