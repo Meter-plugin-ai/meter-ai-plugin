@@ -4,12 +4,19 @@ from pathlib import Path
 import argparse
 import json
 import shutil
+import subprocess
+import sys
 
 root = Path(__file__).resolve().parents[1]
 target = root / "plugins/meter"
 args = argparse.ArgumentParser()
 args.add_argument("--check", action="store_true", help="Fail when committed generated files differ")
 check = args.parse_args().check
+# Keep the copy shipped to both clients in sync with the same review cases.
+runbook = subprocess.run([sys.executable, str(root / "scripts/build-reviewer-runbook.py"),
+                          *(["--check"] if check else [])])
+if runbook.returncode:
+    raise SystemExit(runbook.returncode)
 source_manifest = json.loads((root / ".claude-plugin/plugin.json").read_text())
 submission = json.loads((root / "chatgpt-app-submission.json").read_text())
 version_file = root / "skills/meter/references/package-version.json"
@@ -20,25 +27,27 @@ if check:
 else:
     version_file.write_bytes(version_bytes)
 manifest = {k: source_manifest[k] for k in ("name", "version", "description", "author", "homepage", "repository", "keywords")}
-manifest["description"] = "Plan outdoor advertising with METER: discover OOH/DOOH inventory, calculate projected audience, OTS and Reach, and prepare address programs."
+catalog = json.loads((root / "skills/meter/references/planning-operations.json").read_text())
+# Write is declared because campaign operations save state; it follows the catalog, not a fixed list.
+capabilities = ["Read"] + (["Write"] if any(op["effect"] != "read" for op in catalog["operations"]) else [])
 manifest.update({
     "skills": "./skills/",
     "mcpServers": "./.mcp.json",
     "interface": {
-        "displayName": "METER",
-        "shortDescription": "OOH audience and planning",
+        "displayName": submission["app_info"]["display_name"],
+        "shortDescription": submission["app_info"]["subtitle"],
         "longDescription": submission["app_info"]["description"],
         "developerName": "METER",
         "category": "Data & Analytics",
-        "capabilities": ["Read"],
-        "websiteURL": "https://meter.ad",
+        "capabilities": capabilities,
+        "websiteURL": source_manifest["homepage"],
         "supportURL": "https://meter.ad",
         "privacyPolicyURL": "https://meter.ad/privacy-policy",
         "termsOfServiceURL": "https://meter.ad/terms-of-service?lang=en",
         "defaultPrompt": [
-            "Find OOH/DOOH inventory in my campaign city.",
-            "Calculate OTS and Reach for my selected surfaces.",
-            "Prepare an address program from validated METER results."
+            "Check my Planning access and API units, then find sellable OOH/DOOH surfaces in my city.",
+            "Calculate OTS and Reach for a historical period in a new campaign.",
+            "Prepare an address program from my saved METER campaign."
         ],
         "brandColor": "#390050",
         "composerIcon": "./assets/meter-logo-square.png",
@@ -60,10 +69,10 @@ manifest["extensions"] = {"com.openai": {"review": {"test_cases": {
 }}}}
 manifest["extensions"]["com.openai"]["review"].update({
     "commerce": False,
-    "commerce_description": "Analytical research for existing METER accounts only. The plugin retrieves inventory and computes aggregate projected audience metrics. It does not serve ads, sell or book placements, sell subscriptions, promote upgrades, or provide checkout, top-ups or payments. Existing entitlements are enforced; unavailable access is explained without a purchase flow.",
+    "commerce_description": "Analytical research for existing METER accounts only. Campaigns use the signed-in user's personal group or work team. Segment delivery to a named recipient needs explicit confirmation. Existing entitlements are enforced. The plugin cannot serve ads, book placements, sell subscriptions or API units, promote upgrades, take payments or start checkout.",
 })
 manifest["extensions"]["com.openai"]["publication"] = {
-    "release_notes": "1.0.8: clarifies geographic inputs for surface selection and country-wide inventory."
+    "release_notes": f"{source_manifest['version']} uses a personal Planning connection. Personal group campaigns and API units are private. Work team members can see saved campaigns in Planning and share API units. The plugin checks campaign permissions separately. Includes connection guidance, historical city OTS/LTS/Reach, edit locks and confirmed segment exports. The previous v4 tools, forecasts and broadcast calculations are retired."
 }
 # Only include publisher-approved optional fields when supplied in the source.
 if "license" in source_manifest:
@@ -72,20 +81,39 @@ expected = {
     ".codex-plugin/plugin.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode(),
     ".mcp.json": (root / ".mcp.json").read_bytes(),
 }
-for directory in ("skills", "assets"):
-    for path in sorted((root / directory).rglob("*")):
-        if path.is_symlink():
+# Never sweep local observations, logs, saved campaigns or exports into a release.
+public_files = {
+    "assets": ("meter-logo-square.png", "meter-logo-white.svg", "meter-logo.svg"),
+    "skills/meter": ("SKILL.md",),
+    "skills/meter/references": (
+        "api-routing.md", "campaign-planning.md", "diagnostics.md", "excel-export.md", "export-builder.md",
+        "inventory-budget.md", "inventory-requests.md", "methodology.md", "metrics.md", "package-version.json",
+        "performance.md", "planning-operations.json"),
+    "skills/meter/scripts": (
+        "address-program.mjs", "calculation-routing.py", "campaign-ledger.py", "diagnose.py",
+        "inventory-budget.py", "planning-result.py", "prepare-export.py", "verify-export.py"),
+    "docs": ("data-handling.md", "verification.md", "openai-verification.md", "reviewer-test-runbook.md"),
+    "": ("NOTICE", "SECURITY.md"),
+}
+for directory, names in public_files.items():
+    for name in names:
+        path = root / directory / name
+        if path.resolve() != path:
             raise ValueError("Symlinks are not accepted in the distribution source")
-        if path.is_file():
-            expected[str(path.relative_to(root))] = path.read_bytes()
-for name in ("NOTICE", "SECURITY.md", "docs/data-handling.md", "docs/verification.md", "docs/openai-verification.md", "docs/reviewer-test-runbook.md"):
-    expected[name] = (root / name).read_bytes()
+        expected[str(path.relative_to(root))] = path.read_bytes()
 expected["README.md"] = (root / "docs/openai-package.md").read_text().replace("(../", "(").encode()
 if (root / "LICENSE").exists():
     expected["LICENSE"] = (root / "LICENSE").read_bytes()
-actual = {str(p.relative_to(target)): p.read_bytes() for p in target.rglob("*") if p.is_file()} if target.exists() else {}
 if check:
-    changed = sorted(k for k in set(expected) | set(actual) if expected.get(k) != actual.get(k))
+    actual = set()
+    for path in target.rglob("*"):
+        if path.is_symlink():
+            raise SystemExit("Unexpected symlink in generated package")
+        if path.is_file():
+            actual.add(str(path.relative_to(target)))
+    if actual - expected.keys():
+        raise SystemExit("Unexpected files in generated package")
+    changed = sorted(k for k, content in expected.items() if k not in actual or (target / k).read_bytes() != content)
     if changed:
         raise SystemExit("Generated OpenAI package differs: " + ", ".join(changed))
     print("PASS: generated OpenAI package matches the reviewed source")

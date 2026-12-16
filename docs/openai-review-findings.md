@@ -1,5 +1,7 @@
 # OpenAI review findings
 
+> Historical review of the retired v4 tools. For the Planning catalog, current permissions and confirmation rules see the [routing guide](../skills/meter/references/api-routing.md) and [reviewer runbook](reviewer-test-runbook.md).
+
 ## Descriptor review
 
 The reviewed METER MCP wrapper advertises 16 tools. All set explicit readOnlyHint=true, openWorldHint=false and destructiveHint=false. Every tool declares an outputSchema; the shared envelope has a broadly typed data payload, so this is not a complete method-specific result schema.

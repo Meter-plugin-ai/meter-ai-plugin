@@ -2,19 +2,23 @@
 
 ## Package
 
-Name: METER. Publisher: METER / GEOMOTIVE. Purpose: OOH/DOOH inventory discovery and projected audience calculations. Website: https://meter.ad. Source: https://github.com/Meter-plugin-ai/meter-ai-plugin. MCP: https://mcp.meter.ad/meter/mcp (Streamable HTTP, OAuth).
+Name: METER. Publisher: METER / GEOMOTIVE. Purpose: OOH/DOOH inventory discovery, audience planning and saved METER Planning campaigns. Website: https://meter.ad. Source: https://github.com/Meter-plugin-ai/meter-ai-plugin. MCP: https://mcp.meter.ad/meter/mcp (Streamable HTTP, OAuth).
 
-Install following the README and authenticate in the client. A METER account with permission for the selected geography and tools is required. Reviewer account access must be arranged privately with the publisher; this repository intentionally contains no test credentials. Tashkent and the period below are example benchmark conditions, not a guarantee of access for every account.
+Install using the README and sign in through the client. Use privately arranged, dedicated reviewer access to Uzbekistan with enough units in both the 5-hour and 7-day windows. The reviewer role alone provides no access. After payment and activation, Planning sets up the recipient's personal group with the subscription country or leaves an existing work team unchanged. The user connects the plugin separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Never request a key, a team name or another payment.
 
 ## Canonical OpenAI cases
 
-Use the [reviewer runbook](reviewer-test-runbook.md) for the exact five positive and three negative prompts, expected tools, observable results and evidence requirements. It is generated from `chatgpt-app-submission.json`, which also populates the OpenAI manifest. Do not maintain a second set of OpenAI examples here. Supplemental spreadsheet tests are separate from the eight submitted cases.
+In ChatGPT, check tool discovery before and after connecting Planning. Before personal connection only `meter_status` is available. After connection, with an effective country and all tool permissions, expect 24 tools without optional features and 28 tools with `conversion`, `generate` and `segments`. Both totals include status. Conversion exposes two tools. Email delivery requires `segments_email` and adds no tool. Restricted accounts can see fewer. Keep production permissions unchanged. Reproduce missing combinations locally with synthetic accounts and distinguish these results from reviewer evidence.
+
+Use the [reviewer runbook](reviewer-test-runbook.md) for the exact prompts, tools and expected results generated from `chatgpt-app-submission.json`. Test both visibility explanations before the first save. In a personal group, only the recipient sees campaigns and spends API units. In a work team, members see campaigns in Planning and share units. The plugin additionally checks ownership and explicit permission. A preconnection country or a successful status response alone cannot establish readiness. Check the current profile, effective country and available tools.
+
+The authorized calculation case saves one campaign. Check the saved version and actual API charges. Use synthetic fixtures for refusals and uncertain writes. Keep private identifiers, raw errors and tool tokens out of recordings. Supplemental spreadsheet checks are separate. Never send a segment during review.
 
 The plugin uses existing-account access only. It does not sell subscriptions, promote upgrades or provide transactional links, checkout, top-ups or payments. An unavailable entitlement is an access limitation, not an invitation to purchase.
 
 ## Review boundaries
 
-No ad buying/booking, personal tracking, permit-owner matching or direct database access is shipped. Historical timings are API-only observations, not client performance guarantees. See verification.md for which release checks were actually completed.
+No ad buying/booking, personal tracking, permit-owner matching or direct database access is shipped. Version 2.0.0 declares Write capability because campaign tools save state; destructive changes need an edit lock and explicit intent, and segment exports need explicit confirmation. See verification.md for which release checks were actually completed.
 
 ## Claude directory submission fields
 
@@ -44,4 +48,4 @@ The initial form has no field for reviewer credentials. A dedicated testing acco
 
 ## Dedicated-account verification
 
-Use the [reviewer test and demo runbook](reviewer-test-runbook.md) for the exact eight prepared OpenAI cases and the recording sequence. These instructions do not establish that a reviewer account has been provisioned or that its tests have passed.
+Use the [reviewer test and demo runbook](reviewer-test-runbook.md) for the exact prepared OpenAI cases and the recording sequence. These instructions do not establish that a reviewer account has been provisioned or that its tests have passed.

@@ -27,8 +27,9 @@ for archive in archives:
         # Verify what each client actually receives, including the nested Codex
         # package in the Claude archive, rather than only checking ZIP validity.
         skill_prefix = "" if "openai-skills" in archive.name else "skills/meter/"
-        skill_root = root / "skills/meter"
-        skill_files = {str(p.relative_to(skill_root)): p.read_bytes() for p in skill_root.rglob("*") if p.is_file()}
+        skill_root = root / "plugins/meter/skills/meter"
+        skill_files = {str(p.relative_to(skill_root)): (root / "skills/meter" / p.relative_to(skill_root)).read_bytes()
+                       for p in skill_root.rglob("*") if p.is_file()}
         packaged_skill = {name[len(skill_prefix):] for name in names if name.startswith(skill_prefix)}
         expected_skill_names = set(skill_files)
         if "openai-skills" in archive.name and (root / "LICENSE").is_file():
@@ -67,7 +68,8 @@ for archive in archives:
             for name, content in expected.items():
                 assert z.read(name) == content, (name, "skill differs from tested source")
         else:
-            assert json.loads(z.read(".mcp.json"))["mcpServers"]["meter"]["url"] == "https://mcp.meter.ad/meter/mcp"
+            assert z.read(".mcp.json") == (root / ".mcp.json").read_bytes(), "stale connection definition"
+            assert z.read("docs/reviewer-test-runbook.md") == (root / "docs/reviewer-test-runbook.md").read_bytes()
         if "chatgpt" in archive.name or "codex" in archive.name:
             source = root / "plugins/meter"
             assert set(names) == {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()}

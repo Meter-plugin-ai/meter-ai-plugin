@@ -1,5 +1,7 @@
 # Release verification
 
+> Historical record for the 0.2.x–1.0.x packages, which used the retired METER v4 tools. Version 2.0.0 (METER Planning tools) has not yet been verified against the live service; its checks are recorded separately when performed.
+
 Package checks were performed on 7 September 2026 with Claude Code 2.1.212. A fresh native-plugin OAuth and calculation test passed on 8 September 2026 with Claude Code 2.1.263 and METER 0.2.0.
 
 | Check | Observed result |
