@@ -22,7 +22,7 @@ In the registry `effect` describes the operation, `destructive_hint` warns about
 | `meter_planning_limits` | `GET /limits` | 0 | read | — | — | Current group API usage, remaining units, enforcement and reset times |
 | `meter_planning_countries` | `GET /countries` | 0 | read | — | — | Countries available to you |
 | `meter_planning_cities` | `GET /countries/{country}/cities` | 0 | read | `country` | — | Canonical city IDs with available OTS versions and reach models |
-| `meter_planning_universe` | `POST /cities/{city}/universe` | 0 | read | `countryCode` | — | Audience size of one city for gender, income and age |
+| `meter_planning_universe` | `POST /cities/{city}/universe` | 0 | read | `countryCode` | — | Panel audience in people for one city and OTS model. OTS 2.0 requires a period. |
 | `meter_planning_pois` | `GET /cities/{city}/pois` | 0 | read | `countryCode` | conversion | Points of sale measurable for conversion |
 | `meter_planning_facets` | `GET /cities/{city}/facets` | 0 | read | `countryCode` | — | Filter values and counts of sellable inventory in one city |
 | `meter_planning_surfaces_geo` | `GET /cities/{city}/surfaces/geo` | 1 | read | `countryCode` | — | All sellable surfaces of one city in one response |
@@ -51,7 +51,7 @@ A "conditional" feature is needed only for some inputs: a period over 32 days ne
 ## Typical sequences
 
 - **Inventory:** `meter_planning_countries` → `meter_planning_cities` (canonical city IDs, OTS versions, reach models) → `meter_planning_facets` (free counts) → `meter_planning_surfaces_query` (one unit per page) or `meter_planning_surfaces_geo` (one unit for the whole city). Validate an imported ID list with `meter_planning_surfaces_resolve`.
-- **Universe:** `meter_planning_universe` for one city and audience; it has no period and is not campaign Reach.
+- **Universe.** Call `meter_planning_universe` for one city and audience. For a campaign preview, use the city's saved `otsVersion` and both campaign dates (`dateFrom`, `dateTo`, YYYY-MM-DD). Omit the version to use the team's default for that city. OTS 2.0 requires both dates and supports `haveKids` and `urbanRural`. With OTS 1.0 both dates are optional and these two filters are unavailable. Report the returned `otsVersion`. A preview leaves the campaign unchanged.
 - **New calculation:** `meter_planning_campaign_create` → `meter_planning_lock_acquire` (returns `editToken`) → `meter_planning_campaign_update` (period, audience, spot duration) → `meter_planning_leg_put` per city (1–200 surface IDs, saved in the given order; ID verification costs 1 unit per 100 unique IDs) → optional `meter_planning_leg_update` for a non-default OTS version or reach model → `meter_planning_campaign_calculate` (1 unit per city) or `meter_planning_leg_calculate` → `meter_planning_campaign_get` to read back the saved result → `meter_planning_lock_release`.
 - **Suggestions:** `meter_planning_leg_generate` and `meter_planning_leg_boost` suggest surfaces and save nothing. To accept a suggestion, save its IDs with `meter_planning_leg_put` and calculate again.
 - **Existing campaign:** `meter_planning_campaigns_list` → `meter_planning_campaign_get`. Reading costs no units and never recalculates.

@@ -1,13 +1,15 @@
 """Regression guards for rejected commerce, consent for changes and conflicting review instructions."""
 import importlib.util
 import json
-from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
+from datetime import date
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("runbook", ROOT / "scripts/build-reviewer-runbook.py")
@@ -83,6 +85,16 @@ class SubmissionContractTests(unittest.TestCase):
         self.assertEqual(triggered(setup), ["meter-meter_status"])
         for term in ("key", "team name", "second payment", "waiting", "separately", "verified"):
             self.assertIn(term, setup["expected_output"])
+
+    def test_universe_case_uses_the_requested_period_and_reports_the_measured_model(self):
+        case = next(c for c in SOURCE["test_cases"] if "meter-meter_planning_universe" in triggered(c))
+        start, end = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", case["user_prompt"])
+        self.assertLessEqual(date.fromisoformat(start), date.fromisoformat(end))
+        expected = case["expected_output"]
+        self.assertIn(f"dateFrom={start}", expected)
+        self.assertIn(f"dateTo={end}", expected)
+        self.assertIn("otsVersion", expected)
+        self.assertIn("people", expected)
 
     def test_saved_case_checks_allowance_before_saving_and_reads_back_before_unlock(self):
         case = next(c for c in SOURCE["test_cases"] if "meter-meter_planning_campaign_create" in triggered(c))

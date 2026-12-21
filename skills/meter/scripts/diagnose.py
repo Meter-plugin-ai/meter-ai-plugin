@@ -87,6 +87,8 @@ CODES = {
     "too_many_pois": ("invalid_arguments", "correct_same_request", "failed"),
     "unknown_pois": ("invalid_arguments", "use_poi_ids_from_city_listing", "failed"),
     "date_range_invalid": ("period_invalid", "choose_supported_historical_period", "failed"),
+    "period_required": ("period_required", "provide_campaign_dates", "failed"),
+    "period_invalid": ("period_invalid", "correct_campaign_dates", "failed"),
     "no_panel_data": ("no_panel_data", "choose_period_with_panel_data", "unavailable"),
     "no_legs": ("campaign_composition_invalid", "add_city_roster_before_calculation", "failed"),
     "leg_empty": ("campaign_composition_invalid", "add_city_roster_before_calculation", "failed"),
@@ -540,6 +542,9 @@ def classify(observation):
     if issues:
         evidence["issues"] = issues
         return set_kind(*CODES[issues[0]["code"]])
+    if tool == "meter_planning_universe" and code == "no_panel_data":
+        # An undated OTS 1.0 preview covers all available days for the city.
+        return set_kind("no_panel_data", "report_panel_data_unavailable", "unavailable")
     if code == "confirmation_required" and tool == "meter_planning_leg_segments":
         confirmation = response.get("confirmation")
         preview = confirmation.get("preview") if isinstance(confirmation, dict) else None

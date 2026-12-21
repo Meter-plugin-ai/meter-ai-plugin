@@ -75,7 +75,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Audience size of one city for gender, income and age; saves nothing in METER Planning and spends no API units.",
+        "read_only_justification": "Previews a city's panel audience for the selected filters, OTS model and period. OTS 2.0 requires dates. The preview leaves campaigns unchanged and costs zero API units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
       }
@@ -356,10 +356,10 @@
     },
     {
       "description": "Calculate audience Universe",
-      "user_prompt": "Calculate the audience Universe in Tashkent for ages 20–45, all genders and income groups A, B and C.",
+      "user_prompt": "Calculate the audience Universe in Tashkent from 2026-09-01 through 2026-09-07 for ages 20–45, all genders and income groups A, B and C. Use my team's default OTS model for the city.",
       "file_attachment_urls": null,
       "tools_triggered": "meter-meter_planning_cities, meter-meter_planning_universe",
-      "expected_output": "Calls the Universe method with countryCode=UZ, the canonical Tashkent city ID, gender=all, income=[A,B,C], ageFrom=20 and ageTo=45. Returns a positive number of people. The method has no period input and spends no API units; it is not presented as campaign Reach. Access or service errors are failed positive cases.",
+      "expected_output": "Looks up the Tashkent city ID and calls Universe with countryCode=UZ, that ID, gender=all, income=[A,B,C], ageFrom=20, ageTo=45, dateFrom=2026-09-01 and dateTo=2026-09-07. Omits otsVersion so Planning uses the team's city default. Reports the requested period, the returned otsVersion and Universe in people, including a measured zero. The preview costs zero API units. Missing panel data or a request error fails this positive case. Never substitute zero for missing data.",
       "expected_output_url": null
     },
     {

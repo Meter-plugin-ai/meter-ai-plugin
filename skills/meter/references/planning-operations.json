@@ -100,7 +100,7 @@
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": "countryCode",
-      "description": "Audience size of one city for gender, income and age"
+      "description": "Panel audience in people for one city and OTS model. OTS 2.0 requires a period."
     },
     {
       "tool": "meter_planning_pois",

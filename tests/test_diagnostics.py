@@ -263,6 +263,21 @@ class DiagnosticTests(unittest.TestCase):
         no_data = kind(planning_error("meter_planning_leg_calculate", kind="problem", status=400, code="no_panel_data"))
         self.assertEqual(no_data["calculation"], "unavailable")
 
+    def test_universe_distinguishes_missing_dates_from_an_unavailable_measurement(self):
+        cases = [
+            ("period_required", "provide_campaign_dates", "failed"),
+            ("period_invalid", "correct_campaign_dates", "failed"),
+            ("no_panel_data", "report_panel_data_unavailable", "unavailable"),
+        ]
+        for code, action, outcome in cases:
+            with self.subTest(code=code):
+                result = kind(planning_error("meter_planning_universe", kind="problem", status=400,
+                                             code=code, outcome="failed", detail="PRIVATE"))
+                self.assertEqual(result["safe_evidence"].get("code"), code)
+                self.assertEqual((result["next_action"], result["calculation"]), (action, outcome))
+                self.assertFalse(result["repeat_identical"])
+                self.assertNotIn("PRIVATE", json.dumps(result))
+
     def test_preflight_failures_identify_the_actual_blocker(self):
         cases = [
             ("campaign_calculate", "date_range_invalid", "period_invalid", "choose_supported_historical_period"),
