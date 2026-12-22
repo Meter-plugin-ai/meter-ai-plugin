@@ -61,7 +61,7 @@ For `precondition_failed` or `feature_not_enabled`, inspect **every** entry in `
 | `date_range_invalid` | Check both dates (`dates_required`), their order (`date_to_before_date_from`) and the [historical period](methodology.md). For `date_to_too_recent` use `latestDateTo` as the latest end date. For `period_too_long` suggest a shorter period. |
 | `ots_version_unavailable`, `reach_model_unavailable`, `city_catalog_required`, `ots_filter_unsupported` | Check the city's catalog. Offer a supported setting and obtain consent before changing the method. |
 | `period_required`, `period_invalid` | Check the campaign dates or ask for them. Supply both `dateFrom` and `dateTo` in YYYY-MM-DD format, in chronological order. Keep the requested OTS model and audience. |
-| `no_panel_data` | Report the audience as unavailable. A city may lack panel data for the requested period or for all dates. Never substitute zero. |
+| `no_panel_data` | Report the audience as unavailable. If the request included dates, suggest a different period and ask before changing it. An undated OTS 1.0 preview already covers all available days, so explain that the city has no panel data. Never substitute zero. |
 | `no_legs`, `leg_empty` | Add a city with a roster or populate the empty roster before calculation. |
 | `surfaces_forbidden`, `unknown_surfaces`, `too_many_surfaces` | Resolve unavailable IDs or agree on a roster of at most 200 surfaces per city. Never silently trim or split a Reach calculation. |
 | `leg_not_calculated`, `segment_size_unknown` | Check the saved city. A conversion or segment needs a current calculation. Obtain authorization before calculating. A segment also needs a positive whole-person preview size. |

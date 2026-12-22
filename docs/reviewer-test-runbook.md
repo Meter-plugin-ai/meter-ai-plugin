@@ -58,7 +58,7 @@ Checks for ready Planning access to UZ. Takes the canonical Tashkent ID from the
 
 **Expected result**
 
-Looks up the Tashkent city ID and calls Universe with countryCode=UZ, that ID, gender=all, income=[A,B,C], ageFrom=20, ageTo=45, dateFrom=2026-09-01 and dateTo=2026-09-07. Omits otsVersion so Planning uses the team's city default. Reports the requested period, the returned otsVersion and Universe in people, including a measured zero. The preview costs zero API units. Missing panel data or a request error fails this positive case. Never substitute zero for missing data.
+Looks up the Tashkent city ID and calls Universe with countryCode=UZ, that ID, gender=all, income=[A,B,C], ageFrom=20, ageTo=45, dateFrom=2026-09-01 and dateTo=2026-09-07. Omits otsVersion and checks the returned model against the team's default for that city. Reports the period, model and Universe in people. This case requires a matching model, a positive audience and zero API units. Report a measured zero as zero and missing panel data as unavailable.
 
 **Expected tools:** meter-meter_planning_cities, meter-meter_planning_universe.
 
