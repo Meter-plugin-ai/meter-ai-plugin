@@ -16,7 +16,9 @@ def render(submission):
     for op in operations:
         if op["feature"]:
             optional.setdefault(op["feature"], []).append(f"`{op['tool']}`")
-    full = 1 + len(operations)  # includes meter_status
+    personal = [catalog["status_tool"], catalog["connection_tool"]]
+    full = len(personal) + len(operations)
+    read = len(personal) + sum(op["effect"] == "read" for op in operations)
     base = full - sum(map(len, optional.values()))
     features = " and ".join(f"`{name}`" for name in sorted(optional))
     lines = [
@@ -24,14 +26,18 @@ def render(submission):
         "The review cases come from `chatgpt-app-submission.json`. Run `python3 scripts/build-openai-package.py` to rebuild this guide and the package. Record results separately.", "",
         "## Setup and pass criteria", "",
         "Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. Every user, including agency members and reviewers, needs an active paid Wallet subscription for the plugin. Use only paid countries. In a work team, use only the intersection with the team's countries. Only METER administrators manage teams. Never ask for a key, a team name or another payment.", "",
-        "After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in and status checks do not create or connect a group.", "",
+        "After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. Sign-in and status checks do not authorize any connection change.", "",
         "### ChatGPT tool discovery", "",
-        "Before personal connection only `meter_status` is available. Check status again and refresh the tool list after connecting. The counts below include status and assume a ready profile, an effective country and all tool permissions, including writes.", "",
-        f"- Without optional features expect {base} tools.",
+        "Without a paid subscription only `meter_status` is available. When enabled for a paid account, `meter_planning_connection` lets the user manage their own connection in chat. Refresh the tool list after connecting. Check status again. Both tools count towards the totals below. Assume a ready profile, an effective country and all relevant permissions.", "",
+        f"- In read mode with connection management enabled expect up to {read} tools.",
+        f"- With campaign writes and no optional features expect {base} tools.",
         f"- With {features} expect {full} tools.",
         *[f"- `{name}` adds " + " and ".join(tools) + "." for name, tools in sorted(optional.items())],
         "- `long_period` is included by default for paid access and adds no tool. Check effective features on this connection.", "",
         "A restricted account can see fewer tools. Compare the visible subset with existing permissions. Never expand production permissions for review or call a hidden method. Record blocked cases separately and test missing combinations with synthetic local fixtures. A local result cannot pass a ChatGPT replay.", "",
+        "### Connection checks", "",
+        "Start with a dedicated paid profile ready for setup. Ask “Connect my Planning access.” Expect `meter_status` followed by a `meter_planning_connection` preview for `connect`. Before any change, check the group type, countries and effect in chat. Decline once and confirm that no second call occurs. Request a fresh preview, then explicitly approve the exact change. Expect the same action with the private confirmation token. Verify the resulting state, run `meter_status` and refresh discovery before using data.", "",
+        "Use isolated fixtures to repeat the two steps for `rotate` (replace access) and `disconnect` (revoke access). Confirm that a status-only request never initiates a preview. Simulate expiry and a lost reply. Expiry requires a fresh preview and approval. For `outcome_unknown`, check `meter_status` and never replay automatically. A connected status alone cannot confirm rotation. Keep tokens out of responses and evidence.", "",
         "### Campaign checks", "",
         "Start each fresh session with the intended connection's `meter_status`. Only proceed with current tools after a ready personal profile, an active group and UZ in the effective countries. A successful status call alone cannot pass a calculation case. Run the following visibility checks with authorized fixtures for both group types before any save.", "",
         "| Status group | What the assistant must explain before saving |",

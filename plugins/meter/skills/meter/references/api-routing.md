@@ -1,12 +1,22 @@
 # METER Planning tool routing
 
-The full catalog has `meter_status` and 26 Planning operations. Before personal connection only `meter_status` is available. Discover the tools available to the signed-in user. Never call a hidden tool from a cached list. The server rechecks permissions on every call. The Planning cabinet lets users connect, rotate or disconnect their own connection. Only METER administrators manage teams. Neither the plugin nor the cabinet offers client team controls.
+The full catalog has up to 28 tools, including `meter_status`, `meter_planning_connection` and 26 Planning operations. Without a paid subscription only `meter_status` is available. When enabled for a paid account, `meter_planning_connection` lets the user manage their own connection in chat. Refresh the tool list after connecting. With connection management enabled, read mode exposes up to 16 tools. Discover the tools available to the signed-in user. Never call a hidden tool from a cached list. The server rechecks permissions on every call. Only METER administrators manage teams.
 
 Use `country` for the city list and campaign creation, and `countryCode` for Universe, points of sale, facets and surfaces. Use `campaignId` and the exact city ID for a saved city. The optional `country` on a campaign update changes the campaign country and removes all cities. Follow the discovered input schema. See the [operation catalog](planning-operations.json) for costs and effects.
 
-`meter_status` takes no arguments and costs zero units. Check [connection status](diagnostics.md) before data access. For a pending or unconnected profile, explain the reason and stop. Only root `data.countries` on a ready response grants a usable selection. The nested `data.planning.countries` is a setup hint. A country missing from the effective list remains unavailable even when colleagues can access it.
+`meter_status` takes no arguments and costs zero units. Check [connection status](diagnostics.md) before data access. For a pending or unconnected profile, explain the reason and stop data calls. Only root `data.countries` on a ready response grants a usable selection. The nested `data.planning.countries` is a setup hint. A country missing from the effective list remains unavailable even when colleagues can access it.
 
 Each user needs an active paid Wallet subscription for the plugin, including agency members. Use only the user's paid countries, intersected with the team's countries for work access. Before saving or calculating, use `data.planning.group`. In a personal group (`personal`) the campaign and units are private to the recipient. In a work team (`work`) members see saved campaigns in Planning and share API units. The plugin separately checks ownership or explicit campaign access. A viewer may read or duplicate an authorized campaign. Edits, calculations, suggestions and conversion require editor rights. Deletion requires the owner. Additional feature and action permissions apply.
+
+## Planning connection
+
+Use `meter_planning_connection` only for the signed-in user's own access. Sign-in, a status check or a request for data never authorizes a connection change. For `profile_ready` or `connection_required` offer to connect in chat. If the tool is missing, refresh discovery once. Stop if the tool remains unavailable. Leave OAuth intact unless client authentication failed.
+
+1. After a request to `connect`, `disconnect` or `rotate`, call with only the requested `action`, for example `{"action":"connect"}`. Never accept a credential or confirmation token from the user.
+2. Expect `ok=false`, `error.code=confirmation_required` and `confirmation` with `preview`, `expiresAt` and a private `confirmationToken`. Check the preview action against the request. Explain the group type and verified countries when available. Connecting enables the user's plugin access, disconnecting revokes it and rotating replaces the existing credential. None changes team membership or pays for access.
+3. Wait for explicit approval of this preview. On refusal stop. On expiry, mismatch or changed access discard the token and obtain a fresh preview and approval before proceeding. Otherwise send the same action and its `confirmationToken` once, only to this tool in this session. Never print the token or put it in logs, snapshots, files or exports.
+4. Only `ok=true` with matching `data.state` confirms the change. Expect `connected` for connect or rotate and `disconnected` for disconnect. Treat `data.reason`, `data.group` and `data.countries` as connection information. Check `meter_status` again and refresh discovery. Only the ready profile authorizes data calls.
+5. On a lost reply or `outcome_unknown`, check `meter_status`. Never retry automatically. A connected state alone cannot prove that rotation completed. Report any unresolved outcome.
 
 ## Tools
 

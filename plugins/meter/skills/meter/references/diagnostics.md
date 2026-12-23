@@ -16,12 +16,12 @@ Different component versions alone do not establish incompatibility. Do not clai
 
 ## Check readiness before using data
 
-OAuth identifies the user. Every user, including every agency member, needs an active paid Wallet subscription for the plugin. After payment and activation Planning creates or reuses a personal group with the paid countries, or keeps the existing work team. Work access is limited to the intersection of the recipient's paid countries and the team's countries. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin). Users can connect, rotate and disconnect their own access. Only METER administrators manage teams. Removal ends plugin access immediately. Stop using cached data and check status again. Sign-in, trial access and reviewer roles grant no data access. Never ask for a key, team name, password, invitation or repeat payment.
+OAuth identifies the user. Every user, including every agency member, needs an active paid Wallet subscription for the plugin. After payment and activation Planning creates or reuses a personal group with the paid countries, or keeps the existing work team. Work access is limited to the intersection of the recipient's paid countries and the team's countries. Users can [connect, rotate or disconnect](api-routing.md#planning-connection) their own access in chat through `meter_planning_connection`. For a requested change, preview its effect and wait for explicit approval. Only METER administrators manage teams. Removal ends plugin access immediately. Stop using cached data and check status again. Sign-in, trial access and reviewer roles grant no data access. Never ask for a key, team name, password, invitation or repeat payment.
 
 Use the intended connection's `meter_status` with no arguments. It costs zero units. An HTTP 200, `ok=true`, a cached catalog or a successful OAuth login alone cannot establish data readiness. All paths below are relative to `data`.
 
-1. When `subscription=required`, explain that the account needs active paid plugin access even for agency users. Suggest checking existing access with the administrator. This can be a local response with `path=/subscription` and `connected=true`. Stop here.
-2. With `ready=false`, give the safe reason and next action below. During setup, `countries=[]` and `features=[]`. For a connection prompt only, `planning.countries` lists verified countries to show. Never use them in a data call. Recheck status and rediscover tools after the user connects.
+1. When `subscription=required`, explain that the account needs active paid plugin access even for agency users. Suggest checking existing access with the administrator. This can be a local response with `path=/subscription` and `connected=true`. Only `meter_status` is available without paid access. Leave OAuth intact and stop here.
+2. With `ready=false`, give the safe reason and next action below. During setup, `countries=[]` and `features=[]`. For a connection prompt only, `planning.countries` lists verified countries to show. Never use them in a data call. Recheck status and rediscover tools after the user connects. If an expected tool is still absent, stop and explain that it is unavailable.
 3. Data requires `ready=true`, `mcp.status=connected`, `mcp.access=active`, `planning.status=ready`, `team.status=active`, a known `planning.group`, a nonempty effective `countries` list and a `features` list. Check the requested country, feature and current tool separately. Use only this filtered personal profile. Missing, contradictory or unknown status information cannot establish access.
 4. Before saving, explain what `planning.group` means. For `personal`, only the recipient sees campaigns and spends API units in the personal group. For `work`, work team members see campaigns in Planning and share API units. The plugin checks ownership or explicitly granted campaign rights in either case.
 
@@ -34,8 +34,11 @@ Use the user's language. Map `planning.reason` and matching tool error codes to 
 | `payment_pending` | Payment and activation are awaiting confirmation. Wait. No second payment is needed. |
 | `profile_pending` | Payment is confirmed. Planning is registering the recipient. Wait without paying again. |
 | `country_pending` | METER is checking the subscription country. Check status later. No country is available yet. |
-| `profile_ready` | The personal group is set up. Show verified `planning.countries` for `personal` only. Guide the user to the plugin page in METER Planning (`connect`). |
-| `connection_required` | Guide the user to the plugin page in METER Planning. With `work`, show only verified paid setup countries also available to the team. Leave team permissions alone. |
+| `profile_ready` | The personal group is set up. Show verified `planning.countries` for `personal` only. Offer to connect in chat with `meter_planning_connection` (`connect`). |
+| `connection_required` | Offer to connect in chat with `meter_planning_connection` (`connect`). With `work`, show only verified paid setup countries also available to the team. Leave team permissions alone. |
+| `issuance_paused` | New connections and rotations are paused. Check status later. Leave OAuth intact. |
+| `operation_pending` | A previous change is pending. Check status later without repeating it. |
+| `connection_changed` | Discard the preview and recheck `meter_status`. Any new change requires a fresh preview and approval. |
 | `account_unavailable` | Ask METER support to check the account or unavailable work team country. Give only the public request ID if available (`contact_support`). |
 | `access_changed` | Hide previously returned data. Discard edit and confirmation tokens, check the connection and verify current permissions before continuing (`check_connection`). This includes a 401 or 403 from the personal Planning `/me` check. Only a client authentication failure at the MCP endpoint calls for OAuth sign-in. |
 | `quota_exceeded` | The group used its API allowance. Give the local date, time and offset from `retryAt` or the observed time plus `retryAfterSeconds` (the normalized Retry-After). If neither is available, give no guessed time. Wait without looping. |
@@ -43,7 +46,7 @@ Use the user's language. Map `planning.reason` and matching tool error codes to 
 | `planning_unavailable` | Planning is temporarily unavailable. Check status later (`retry_later`). If a change could have reached Planning, verify its outcome and do not repeat it. |
 | `subscription_required` | Explain the paid access requirement and check existing access with the administrator, as for the local response above. |
 
-If a change has `outcome=unknown` or `code=outcome_unknown`, say “The action may have completed. Do not repeat it.” This takes priority over retry hints. Reconcile only after checking access. For an unknown creation, check the authorized campaign list. For an uncertain lock acquisition follow [edit session recovery](api-routing.md#consent-versions-and-locks). Do not disclose stale campaign data.
+If a change has `outcome=unknown` or `code=outcome_unknown`, say “The action may have completed. Do not repeat it.” This takes priority over retry hints. For a connection change, check `meter_status`. A connected state alone cannot verify rotation. Reconcile other changes only after checking access. For an unknown creation, check the authorized campaign list. For an uncertain lock acquisition follow [edit session recovery](api-routing.md#consent-versions-and-locks). Do not disclose stale campaign data.
 
 ## Interpret the actual layer
 
@@ -70,7 +73,7 @@ For `precondition_failed` or `feature_not_enabled`, inspect **every** entry in `
 | `lock_held` | A missing or stale `editToken` can block a protected write, renewal or release even on your own lock. The reply cannot identify the holder. Check this session's token and re-read the campaign and version. If unsure, wait for release or expiry. Never take over your own lock. |
 | `lock_not_held` | The lock in a takeover request is gone. Discard the preview, re-read and acquire normally if editing is still needed. |
 | `lock_state_uncertain`, `campaign_store_unavailable` | Campaign changes are suspended; retry later without writing. |
-| `confirmation_required` | Explain the effects in `confirmation.preview` and call again with the same arguments and `confirmationToken` only after explicit approval. For `confirmation_invalid` or `confirmation_mismatch` obtain a new preview and approval. |
+| `confirmation_required` | Explain the effects in `confirmation.preview` and call again with the same arguments and `confirmationToken` only after explicit approval. For `confirmation_invalid` or `confirmation_mismatch`, check status before obtaining a new preview and approval. |
 | `outcome_unknown` or `outcome: "unknown"` | Never retry automatically. On `meter_planning_lock_acquire` check access and read back the campaign. Only that session may use `error.editToken` in memory to renew without takeover or release that campaign's lock. Without it, wait for release or expiry. |
 | `checks_timeout`, `list_incomplete` | Temporary server states (`retryable: true`): retry once later; do not present a partial campaign list as complete. |
 | `result_too_large` | Use paginated `meter_planning_surfaces_query` instead of repeating the same paid call; `unitsSpent` reports what the failed call cost. |

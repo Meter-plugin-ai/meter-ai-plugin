@@ -65,7 +65,7 @@ class DiagnosticTests(unittest.TestCase):
     def test_every_planning_reason_is_actionable_on_status_and_direct_denial(self):
         actions = {
             "payment_pending": "wait", "profile_pending": "wait", "country_pending": "wait",
-            "profile_ready": "connect", "connection_required": "connect",
+            "profile_ready": "offer_connection_preview", "connection_required": "offer_connection_preview",
             "account_unavailable": "contact_support", "access_changed": "check_connection",
             "quota_exceeded": "wait_until_retry_at_without_loop", "quota_disabled": "report_disabled_allowance_without_retry",
             "planning_unavailable": "retry_later", "subscription_required": "contact_support",
@@ -92,7 +92,8 @@ class DiagnosticTests(unittest.TestCase):
             self.assertEqual(result["safe_evidence"]["group"], group)
             self.assertNotIn("countries", result["safe_evidence"])
             self.assertIn("UZ", result["message"])
-            self.assertIn("METER account", result["message"])
+            self.assertIn("in chat", result["message"])
+            self.assertIn("preview", result["message"])
             data["observation"]["response"]["data"]["countries"] = ["UZ"]
             self.assertNotIn("connection_countries", kind(data)["safe_evidence"])
         for changes in ({"group": "work", "countries": ["UZ"]}, {"group": "personal", "countries": ["PRIVATE"]},
@@ -101,6 +102,54 @@ class DiagnosticTests(unittest.TestCase):
             self.assertEqual(result["next_action"], "check_connection")
             self.assertNotIn("connection_countries", result["safe_evidence"])
             self.assertNotIn("PRIVATE", json.dumps(result))
+
+    def test_connection_preview_is_neither_success_nor_permission_to_act(self):
+        tool = "meter_planning_connection"
+        for action in ("connect", "disconnect", "rotate"):
+            response = {"ok": False, "operation": tool, "error": {"code": "confirmation_required"},
+                        "confirmation": {"confirmationToken": "PRIVATE", "expiresAt": "2026-10-07T10:01:00Z",
+                                         "preview": {"action": action, "group": "work", "countries": ["UZ"]}}}
+            result = kind(fixture({"isError": True, "structuredContent": response}, tool))
+            self.assertEqual(result["next_action"], "show_effect_and_obtain_explicit_confirmation")
+            self.assertFalse(result["repeat_identical"])
+            del response["confirmation"]["confirmationToken"]
+            self.assertEqual(kind(fixture(response, tool)), result)
+            self.assertNotIn("PRIVATE", json.dumps(result))
+
+    def test_connection_result_requires_fresh_status_and_tool_discovery(self):
+        tool = "meter_planning_connection"
+        for state in ("connected", "disconnected"):
+            data = {"state": state, "reason": None, "group": "personal", "countries": ["UZ"]}
+            result = kind(fixture({"ok": True, "operation": tool, "data": data}, tool))
+            self.assertEqual(result["next_action"], "check_meter_status_and_refresh_tools")
+            self.assertEqual(result["api_probe"], "not_established")
+            self.assertEqual(result["safe_evidence"], {"connection_state": state})
+        missing = fixture({"error": {"code": -32601}}, tool, "mcp_rpc")
+        self.assertEqual(kind(missing)["next_action"], "use_tools_from_current_tool_list")
+
+    def test_connection_failures_never_trigger_reauthentication_or_replay(self):
+        for code, action in (("issuance_paused", "wait"), ("operation_pending", "wait"),
+                             ("connection_changed", "check_connection"), ("confirmation_invalid", "check_connection")):
+            result = kind(planning_error("meter_planning_connection", code=code, retryable=True, detail="PRIVATE"))
+            self.assertEqual((result["kind"], result["next_action"]), (code, action))
+            self.assertIn("meter_status", result["message"])
+            self.assertNotIn("PRIVATE", json.dumps(result))
+            self.assertFalse(result["repeat_identical"])
+
+    def test_uncertain_connection_never_replays_or_claims_rotation(self):
+        tool = "meter_planning_connection"
+        dropped = fixture({}, tool, "mcp_transport")
+        dropped["observation"].update(http_status=0, target="mcp_endpoint")
+        for snapshot in (dropped, fixture({"ok": True, "data": {"state": "pending"}}, tool),
+                         fixture({"ok": True, "data": {"state": "connected", "reason": "access_changed",
+                                                       "group": "work", "countries": ["UZ"]}}, tool),
+                         planning_error(tool, code="outcome_unknown", retryable=True),
+                         planning_error(tool, code="planning_unavailable", outcome="unknown")):
+            result = kind(snapshot)
+            self.assertEqual(result["kind"], "outcome_unknown")
+            self.assertEqual(result["next_action"], "check_meter_status_without_replay")
+            self.assertIn("cannot confirm rotation", result["message"])
+            self.assertFalse(result["repeat_identical"])
 
     def test_pending_or_inconsistent_profile_cannot_enable_data_or_reveal_stale_countries(self):
         changes = [{"countries": []}, {"countries": ["uz"]}, {"countries": None}, {"features": None},

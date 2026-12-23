@@ -28,8 +28,8 @@ else:
     version_file.write_bytes(version_bytes)
 manifest = {k: source_manifest[k] for k in ("name", "version", "description", "author", "homepage", "repository", "keywords")}
 catalog = json.loads((root / "skills/meter/references/planning-operations.json").read_text())
-# Write is declared because campaign operations save state; it follows the catalog, not a fixed list.
-capabilities = ["Read"] + (["Write"] if any(op["effect"] != "read" for op in catalog["operations"]) else [])
+tools = [catalog["status_tool"], catalog["connection_tool"], *catalog["operations"]]
+capabilities = ["Read"] + (["Write"] if any(op["effect"] != "read" for op in tools) else [])
 manifest.update({
     "skills": "./skills/",
     "mcpServers": "./.mcp.json",
@@ -72,7 +72,7 @@ manifest["extensions"]["com.openai"]["review"].update({
     "commerce_description": "Analytical research for existing METER accounts. Each user, including agency members, needs an active paid Wallet subscription for the plugin. Existing entitlements are enforced. The plugin cannot serve ads, book placements, sell subscriptions or API units, promote upgrades, take payments or start checkout.",
 })
 manifest["extensions"]["com.openai"]["publication"] = {
-    "release_notes": f"{source_manifest['version']} uses a personal Planning connection. Every user, including agency members, needs an active paid Wallet subscription for the plugin. Personal group campaigns and API units are private. Work team members can see saved campaigns in Planning and share API units. Only paid countries also available to the team can be used. The plugin checks campaign permissions separately. Universe requires both dates for every model. Use up to 90 calendar days inclusive starting within 13 months. The previous v4 tools, forecasts and broadcast calculations are retired."
+    "release_notes": f"{source_manifest['version']} lets you connect, disconnect or rotate your Planning access directly in chat after a preview and confirmation. Every user, including agency members, needs an active paid Wallet subscription for the plugin. Personal group campaigns and API units are private. Work team members can see saved campaigns in Planning and share API units. Only paid countries also available to the team can be used. The plugin checks campaign permissions separately. Universe requires both dates for every model. Use up to 90 calendar days inclusive starting within 13 months. The previous v4 tools, forecasts and broadcast calculations are retired."
 }
 # Only include publisher-approved optional fields when supplied in the source.
 if "license" in source_manifest:

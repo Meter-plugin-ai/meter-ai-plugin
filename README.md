@@ -14,9 +14,11 @@ Use an existing METER account. Installation and OAuth sign-in grant no additiona
 
 Every user, including each agency member, needs an active paid Wallet subscription for the plugin. After payment and activation, Planning creates or reuses your personal group with the subscription country. Renewing keeps your group and saved campaigns. Personal access covers your paid countries. If you already belong to a work team, you stay there and can use only your paid countries that the team also has. Contact METER support if a paid country is missing.
 
-Only METER administrators manage teams. Team membership, countries and limits cannot be changed through the plugin or the Planning cabinet. You can connect, rotate or disconnect your own access. Removal from a team stops access through that connection immediately.
+Only METER administrators manage teams. You can change your own connection in chat. Team membership, countries and limits stay unchanged. Removal from a team stops access through that connection immediately.
 
-Sign in to [the plugin page in METER Planning](https://planning.meter.ad/plugin) with your METER account and select **Connect**. You never need to paste a key, name a team or pay again to connect. Ask “Check my Planning status and available countries.” While a profile or country is being checked, wait for confirmation. A country shown during setup becomes usable only after Planning verifies your personal connection and lists it as available.
+Ask “Check my Planning status and available countries.” Without paid access only `meter_status` is available. If your profile or country is pending, wait for verification. When setup is ready, ask “Connect my Planning access.” METER uses `meter_planning_connection` in chat. Review the group, countries and effect, then confirm or decline. Never paste a key, name a team or pay again to connect.
+
+You can also ask “Rotate my Planning access” to replace the current credential or “Disconnect Planning” to revoke it. Each change requires its own preview and approval. If the reply is lost, check status before taking any further action. A connected status alone cannot confirm rotation. After connecting, refresh the tools and check status again. If a tool is still missing, check with your METER administrator. Use only countries listed as available on the ready profile.
 
 ## Who can see my campaigns?
 
@@ -80,7 +82,7 @@ First identify the requested connection and the failing layer. A different METER
 
 - **Client authentication / MCP endpoint HTTP 401:** reconnect METER in the client’s connection settings (`/mcp` in Claude Code) and complete OAuth.
 - **Existing access required:** explain that the capability is unavailable under the signed-in account’s current access. Check existing access with the account administrator; do not start a subscription, upgrade or payment flow. Reinstalling or repeated sign-in does not change access.
-- **Planning setup or access changed.** Check status again after connecting in METER. Keep prior data hidden until access is confirmed. For an unavailable account, contact METER support with the public request ID.
+- **Planning setup or access changed.** Refresh the MCP tools and check status again after connecting in chat. Keep prior data hidden until access is confirmed. For an unavailable account, contact METER support with the public request ID.
 - **Country, city or feature unavailable:** the connection does not include it. Do not switch country, identity or campaign to bypass it.
 - **API units.** If a window is exhausted, wait until the reported local reset time. If calls are disabled, contact a METER administrator. Avoid automatic retries.
 - **Calculation blocked.** Check all reasons in `error.issues[]`. Verify the period, available features and method, the roster of 1–200 surfaces per city and any required saved calculation. For conversion wait until `availableOn`. Agree on changes before spending units.

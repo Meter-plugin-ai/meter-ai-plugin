@@ -8,9 +8,11 @@ Use an existing METER account. Installation and OAuth sign-in grant no additiona
 
 Every user, including each agency member, needs an active paid Wallet subscription for the plugin. After payment and activation, Planning creates or reuses your personal group with the subscription country. Renewing keeps your group and saved campaigns. Personal access covers your paid countries. If you already belong to a work team, you stay there and can use only your paid countries that the team also has. Contact METER support if a paid country is missing.
 
-Only METER administrators manage teams. Team membership, countries and limits cannot be changed through the plugin or the Planning cabinet. You can connect, rotate or disconnect your own access. Removal from a team stops access through that connection immediately.
+Only METER administrators manage teams. You can change your own connection in chat. Team membership, countries and limits stay unchanged. Removal from a team stops access through that connection immediately.
 
-Sign in to [the plugin page in METER Planning](https://planning.meter.ad/plugin) with your METER account and select **Connect**. You never need to paste a key, name a team or pay again to connect. Ask “Check my Planning status and available countries.” While a profile or country is being checked, wait for confirmation. A country shown during setup becomes usable only after Planning verifies your personal connection and lists it as available.
+Ask “Check my Planning status and available countries.” Without paid access only `meter_status` is available. If your profile or country is pending, wait for verification. When setup is ready, ask “Connect my Planning access.” METER uses `meter_planning_connection` in chat. Review the group, countries and effect, then confirm or decline. Never paste a key, name a team or pay again to connect.
+
+You can also ask “Rotate my Planning access” to replace the current credential or “Disconnect Planning” to revoke it. Each change requires its own preview and approval. If the reply is lost, check status before taking any further action. A connected status alone cannot confirm rotation. After connecting, refresh the tools and check status again. If a tool is still missing, check with your METER administrator. Use only countries listed as available on the ready profile.
 
 ## Who can see my campaigns?
 
@@ -44,7 +46,7 @@ When a calculation is blocked, check all `error.issues[]` for the period, missin
 
 ## ChatGPT preparation
 
-The bundled [reviewer runbook](docs/reviewer-test-runbook.md) contains the prepared prompts and expected behavior. Before personal connection only `meter_status` is available. With all tool permissions, expect 24 tools without optional features or 27 tools with `conversion` and `generate`, including status. Keep production permissions unchanged. Use synthetic local cases for inaccessible tools.
+The bundled [reviewer runbook](docs/reviewer-test-runbook.md) contains the prepared prompts and expected behavior. Without a paid subscription only `meter_status` is available. When enabled for a paid account, `meter_planning_connection` lets the user manage their own connection in chat. Refresh the tool list after connecting. With connection management enabled, expect up to 16 tools in read mode. With all tool permissions and campaign writes, expect 25 tools without optional features or 28 tools with `conversion` and `generate`. Keep production permissions unchanged. Use synthetic local cases for inaccessible tools.
 
 Merge this client into `main` only after the live MCP has switched to the Planning catalog. Submission and publication each require separate authorization. The complete `meter-chatgpt-VERSION.zip` includes listing text, logo, the public MCP endpoint and the bundled skill. The standalone skill omits branding and the connection configuration.
 

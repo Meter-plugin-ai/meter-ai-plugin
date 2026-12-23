@@ -5,7 +5,7 @@
   "units": "Each Planning group has 5-hour and 7-day API windows. Only the recipient spends personal group units. Members share work team units. The leg_put save is free. Verification costs 1 unit per 100 distinct IDs rounded up, reported as verificationUnits or unitsSpent after a later refusal.",
   "effects": {
     "read": "Reads or suggests data; saves nothing in Planning",
-    "write": "Creates or saves campaign state, results or edit locks. Some writes clear saved results.",
+    "write": "Changes the user's Planning connection or saves campaign state, results or edit locks. Some writes clear saved results.",
     "destructive": "Deletes a campaign or city"
   },
   "status_tool": {
@@ -14,6 +14,19 @@
     "units": 0,
     "description": "Read-only sign-in and Planning status. Every user, including an agency member, needs an active paid Wallet subscription for the plugin. Only effective countries in a ready profile permit data access.",
     "destructive_hint": false
+  },
+  "connection_tool": {
+    "tool": "meter_planning_connection",
+    "effect": "write",
+    "units": 0,
+    "actions": [
+      "connect",
+      "rotate",
+      "disconnect"
+    ],
+    "explicit_intent": "always",
+    "description": "Preview a change to your own Planning connection. After explicit approval send the same action and the private confirmationToken. Check meter_status after a change or an uncertain outcome.",
+    "destructive_hint": true
   },
   "operations": [
     {

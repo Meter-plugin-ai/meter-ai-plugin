@@ -9,9 +9,10 @@ import sys
 
 PACKAGES = {"meter@meter-public", "meter@meter-plugins"}
 CATALOG = json.loads(Path(__file__).resolve().parents[1].joinpath("references/planning-operations.json").read_text())
-PLANNING_TOOLS = {op["tool"] for op in CATALOG["operations"]}
-NON_READ_TOOLS = {op["tool"] for op in CATALOG["operations"] if op["effect"] != "read"}
-TOOLS = PLANNING_TOOLS | {CATALOG["status_tool"]["tool"]}
+CONNECTION_TOOL = CATALOG["connection_tool"]["tool"]
+ALL_TOOLS = [CATALOG["status_tool"], CATALOG["connection_tool"], *CATALOG["operations"]]
+NON_READ_TOOLS = {op["tool"] for op in ALL_TOOLS if op["effect"] != "read"}
+TOOLS = {op["tool"] for op in ALL_TOOLS}
 # Names of the retired v4 catalog. A call from an older client gets a tool_migrated answer.
 RETIRED_TOOLS = {"meter_query_surfaces", "meter_collect_surfaces", "meter_universe", "meter_calc_2media",
                  "meter_mock_campaign", "meter_ots_reach", "meter_ots_reach_by_surface", "meter_ots_reach_with_broadcast",
@@ -24,14 +25,20 @@ REASONS = {
     "payment_pending": ("wait", "Waiting for payment confirmation and subscription activation. No second payment is needed."),
     "profile_pending": ("wait", "Payment is confirmed. Planning is setting up your profile. No second payment is needed."),
     "country_pending": ("wait", "Your subscription country is being checked. Check connection status later."),
-    "profile_ready": ("connect", "Your personal group is set up. Use your METER account to connect on the plugin page in METER Planning."),
-    "connection_required": ("connect", "Use your METER account to connect on the plugin page in METER Planning."),
+    "profile_ready": ("offer_connection_preview", "Your personal group is set up. You can ask to connect your METER account in chat. Review the preview before confirming."),
+    "connection_required": ("offer_connection_preview", "You can ask to connect your METER account in chat. Review the preview before confirming."),
     "account_unavailable": ("contact_support", "Contact METER support with the request ID to check your account."),
     "subscription_required": ("contact_support", "An active paid Wallet subscription for the plugin is required for each user, including agency members. Check existing access with your administrator."),
     "access_changed": ("check_connection", "Access changed. Check your METER connection before continuing."),
     "quota_exceeded": ("wait_until_retry_at_without_loop", "The group has used its API allowance. Wait for the window to reset."),
     "quota_disabled": ("report_disabled_allowance_without_retry", "API calls are disabled for this group. Contact a METER administrator."),
     "planning_unavailable": ("retry_later", "Planning is temporarily unavailable. Check status later."),
+}
+CONNECTION_ERRORS = {
+    "issuance_paused": ("wait", "New connections and rotations are paused. Check meter_status later."),
+    "operation_pending": ("wait", "A previous change is pending. Check meter_status later without repeating it."),
+    "connection_changed": ("check_connection", "The connection changed. Discard the preview and check meter_status."),
+    "confirmation_invalid": ("check_connection", "Discard this confirmation. Check meter_status before requesting a fresh preview and approval."),
 }
 GROUPS = {
     "personal": "Only you can see saved campaigns in your personal group and use its API units.",
@@ -391,6 +398,11 @@ def classify(observation):
         result.update(kind=kind, next_action=action, calculation=calculation)
         return result
 
+    def uncertain_connection():
+        result["message"] = ("Check meter_status. Do not repeat the action. "
+                             "A connected status alone cannot confirm rotation.")
+        return set_kind("outcome_unknown", "check_meter_status_without_replay", "unknown")
+
     if layer == "mcp_transport":
         status = observation.get("http_status")
         require(type(status) is int and 0 <= status <= 599, "transport http_status required")
@@ -406,6 +418,8 @@ def classify(observation):
         if status == 404:
             return set_kind("mcp_route_not_found", "verify_configured_mcp_endpoint")
         if tool in NON_READ_TOOLS and (status in (0, 408) or status >= 500):
+            if tool == CONNECTION_TOOL:
+                return uncertain_connection()
             result["message"] = "The outcome is unknown. Do not repeat the action. Check access and the outcome first."
             return set_kind("outcome_unknown", "reconcile_state_before_any_retry", "unknown")
         if status == 429 or status >= 500:
@@ -428,7 +442,7 @@ def classify(observation):
             return set_kind("retired_tool", "use_planning_tools_from_current_tool_list")
         if code == -32602:
             return set_kind("invalid_arguments", "correct_same_tool_request")
-        if code == -32601 and tool in RETIRED_TOOLS | {None}:
+        if code == -32601:
             return set_kind("tool_not_found", "use_tools_from_current_tool_list")
         if code == -32600 and message == "Tool access denied.":
             return set_kind("access_denied", "inspect_request_scope_then_access")
@@ -459,6 +473,18 @@ def classify(observation):
     if ok:
         if tool == "meter_status":
             return classify_status(result, response, observation)
+        if tool == CONNECTION_TOOL:
+            data = response.get("data")
+            if (not isinstance(data, dict) or not {"state", "reason", "group", "countries"} <= data.keys()
+                    or data["state"] not in ("connected", "disconnected")
+                    or data["group"] not in ("personal", "work", None)
+                    or (data["countries"] != [] and not countries(data["countries"]))
+                    or (data["state"] == "connected" and (data["reason"] is not None
+                                                         or not data["group"] or not data["countries"]))):
+                return uncertain_connection()
+            # The state alone cannot establish readiness or prove a rotation.
+            evidence["connection_state"] = data["state"]
+            return set_kind("connection_state_observed", "check_meter_status_and_refresh_tools")
         if "data" not in response:
             return result
         if tool == "meter_planning_limits":
@@ -489,6 +515,8 @@ def classify(observation):
         evidence["audience"] = error["audience"]
     # A change may already have succeeded. Ignore retry hints until it is reconciled.
     if error.get("outcome") == "unknown" or code == "outcome_unknown":
+        if tool == CONNECTION_TOOL:
+            return uncertain_connection()
         if tool == "meter_planning_lock_acquire" and code == "outcome_unknown":
             # Tokens stay in the requesting session. A redacted snapshot need
             # not contain one for the helper to explain both recovery paths.
@@ -499,6 +527,14 @@ def classify(observation):
             return set_kind("outcome_unknown", "verify_lock_then_renew_or_release_with_own_token_or_wait", "unknown")
         result["message"] = "The outcome is unknown. Do not repeat the action. Verify access and check the saved state first."
         return set_kind("outcome_unknown", "reconcile_state_before_any_retry", "unknown")
+    if tool == CONNECTION_TOOL and isinstance(code, str) and code in CONNECTION_ERRORS:
+        action, result["message"] = CONNECTION_ERRORS[code]
+        return set_kind(code, action)
+    if tool == CONNECTION_TOOL and code == "confirmation_required":
+        # A redacted snapshot never supplies authority to perform an action.
+        result["message"] = ("Review the action, group type and countries in the live preview. "
+                             "Wait for explicit approval before changing the connection.")
+        return set_kind("confirmation_required", "show_effect_and_obtain_explicit_confirmation")
     if code not in ("quota_disabled", "quota_exceeded"):
         retry_time(evidence, error, observation["observed_at"])
     if isinstance(code, str) and code in REASONS:

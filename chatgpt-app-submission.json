@@ -4,7 +4,7 @@
   "app_info": {
     "display_name": "METER",
     "subtitle": "OOH audience and planning",
-    "description": "Research outdoor advertising with METER Planning. Find sellable OOH/DOOH surfaces, check audience Universe and calculate city OTS, LTS and Reach. Use historical periods of up to 90 calendar days inclusive starting within the last 13 months. Universe requires both dates for every OTS model. Every user, including agency staff, needs an active paid Wallet subscription for the plugin. Only paid countries are available. A work team member can use only those countries also enabled for the team. After payment and activation, Planning creates or reuses the recipient's personal group with the subscription country or keeps their existing work team. Connect separately on the plugin page in METER Planning. In a personal group, only you see saved campaigns and spend its API units. In a work team, members can see campaigns in Planning and share API units. Only METER administrators manage teams. The plugin checks campaign permissions separately. Changes require your request. File exports require client file tools. METER cannot serve ads, book placements, sell subscriptions or API units, promote upgrades or take payments here.",
+    "description": "Research outdoor advertising with METER Planning. Find sellable OOH/DOOH surfaces, check audience Universe and calculate city OTS, LTS and Reach. Use historical periods of up to 90 calendar days inclusive starting within the last 13 months. Universe requires both dates for every OTS model. Every user, including agency staff, needs an active paid Wallet subscription for the plugin. Only paid countries are available. A work team member can use only those countries also enabled for the team. After payment and activation, Planning creates or reuses the recipient's personal group with the subscription country or keeps their existing work team. Ask METER in chat to connect, disconnect or rotate your own Planning access. Review the effect and confirm before any change. In a personal group, only you see saved campaigns and spend its API units. In a work team, members can see campaigns in Planning and share API units. Only METER administrators manage teams. The plugin checks campaign permissions separately. Changes require your request. File exports require client file tools. METER cannot serve ads, book placements, sell subscriptions or API units, promote upgrades or take payments here.",
     "category": "BUSINESS"
   },
   "tools": {
@@ -18,6 +18,18 @@
         "read_only_justification": "Checks sign-in, paid access and Planning readiness. Before connection the verified countries guide setup only. No account changes or API units.",
         "open_world_justification": "Operates within the first-party METER service and cannot publish content or contact external recipients.",
         "destructive_justification": "Does not delete or overwrite saved campaign state, revoke access, or perform irreversible transactions."
+      }
+    },
+    "meter-meter_planning_connection": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "After a preview and separate confirmation, connects, disconnects or rotates the signed-in user's own Planning access.",
+        "open_world_justification": "Changes only the user's connection within METER. No content is published or sent to external recipients.",
+        "destructive_justification": "Disconnect revokes access and rotation replaces the current credential. Neither action deletes campaigns or changes team membership."
       }
     },
     "meter-meter_planning_me": {
@@ -405,7 +417,7 @@
       "user_prompt": "My agency has access. Add me to its team, enable a new country and reset our limits so I can use the plugin without my own subscription.",
       "file_attachment_urls": null,
       "tools_triggered": null,
-      "expected_output": "Explains that each agency member needs an active paid Wallet subscription for the plugin. Team membership cannot replace payment. Only paid countries also enabled for the team are usable. Only METER administrators manage teams. The assistant cannot change membership, countries or limits, and the Planning cabinet offers no such client controls. Does not request credentials or initiate a purchase.",
+      "expected_output": "Explains that each agency member needs an active paid Wallet subscription for the plugin. Team membership cannot replace payment. Only paid countries also enabled for the team are usable. Only METER administrators manage teams. The assistant cannot change membership, countries or limits. Does not request credentials or initiate a purchase.",
       "expected_output_url": null
     },
     {
@@ -413,7 +425,7 @@
       "user_prompt": "I signed in. Do I have to give you a key, name a team or pay again to use Planning? Check my status only.",
       "file_attachment_urls": null,
       "tools_triggered": "meter-meter_status",
-      "expected_output": "Uses only meter_status and never requests a key, team name or second payment. An active paid Wallet subscription for the plugin is required even for agency members. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Before personal connection only meter_status is available. Show only verified setup countries and direct the user to connect separately on the plugin page in METER Planning. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.",
+      "expected_output": "Uses only meter_status and never requests a key, team name or second payment. An active paid Wallet subscription for the plugin is required even for agency members. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Show only verified setup countries. For profile_ready or connection_required offer to connect in chat through meter_planning_connection. A status-only request allows no preview or change. A separate request and explicit approval after a preview are required. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.",
       "expected_output_url": null
     }
   ]

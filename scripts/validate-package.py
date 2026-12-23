@@ -43,9 +43,9 @@ openai_manifest = json.loads((root / "plugins/meter/.codex-plugin/plugin.json").
 assert openai_manifest["version"] == manifest["version"]
 catalog = json.loads((root / "skills/meter/references/planning-operations.json").read_text())
 operations = catalog["operations"]
-effects = {op["tool"]: op["effect"] for op in operations}
-effects[catalog["status_tool"]["tool"]] = catalog["status_tool"]["effect"]
-assert len(effects) == len(operations) + 1, "duplicate tool names in the operation catalog"
+tools = [catalog["status_tool"], catalog["connection_tool"], *operations]
+effects = {op["tool"]: op["effect"] for op in tools}
+assert len(effects) == len(tools), "duplicate tool names in the operation catalog"
 assert set(effects.values()) <= set(catalog["effects"]), "operation effect without a documented meaning"
 # Write capability is declared exactly when the catalog contains a non-read operation.
 capabilities = openai_manifest["interface"]["capabilities"]
@@ -66,7 +66,7 @@ submission = json.loads((root / "chatgpt-app-submission.json").read_text())
 # A write can clear results. Neither this warning nor the operation type
 # alone determines whether the server asks for a second confirmation.
 assert set(submission["tools"]) == {"meter-" + name for name in effects}, "submission tools differ from the catalog"
-for op in [catalog["status_tool"], *operations]:
+for op in tools:
     name, effect = op["tool"], op["effect"]
     hints = submission["tools"]["meter-" + name]["annotations"]
     assert hints == {"readOnlyHint": effect == "read", "destructiveHint": op["destructive_hint"],

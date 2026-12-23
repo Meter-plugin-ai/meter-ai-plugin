@@ -6,19 +6,26 @@ The review cases come from `chatgpt-app-submission.json`. Run `python3 scripts/b
 
 Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. Every user, including agency members and reviewers, needs an active paid Wallet subscription for the plugin. Use only paid countries. In a work team, use only the intersection with the team's countries. Only METER administrators manage teams. Never ask for a key, a team name or another payment.
 
-After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in and status checks do not create or connect a group.
+After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. Sign-in and status checks do not authorize any connection change.
 
 ### ChatGPT tool discovery
 
-Before personal connection only `meter_status` is available. Check status again and refresh the tool list after connecting. The counts below include status and assume a ready profile, an effective country and all tool permissions, including writes.
+Without a paid subscription only `meter_status` is available. When enabled for a paid account, `meter_planning_connection` lets the user manage their own connection in chat. Refresh the tool list after connecting. Check status again. Both tools count towards the totals below. Assume a ready profile, an effective country and all relevant permissions.
 
-- Without optional features expect 24 tools.
-- With `conversion` and `generate` expect 27 tools.
+- In read mode with connection management enabled expect up to 16 tools.
+- With campaign writes and no optional features expect 25 tools.
+- With `conversion` and `generate` expect 28 tools.
 - `conversion` adds `meter_planning_pois` and `meter_planning_leg_conversion`.
 - `generate` adds `meter_planning_leg_generate`.
 - `long_period` is included by default for paid access and adds no tool. Check effective features on this connection.
 
 A restricted account can see fewer tools. Compare the visible subset with existing permissions. Never expand production permissions for review or call a hidden method. Record blocked cases separately and test missing combinations with synthetic local fixtures. A local result cannot pass a ChatGPT replay.
+
+### Connection checks
+
+Start with a dedicated paid profile ready for setup. Ask “Connect my Planning access.” Expect `meter_status` followed by a `meter_planning_connection` preview for `connect`. Before any change, check the group type, countries and effect in chat. Decline once and confirm that no second call occurs. Request a fresh preview, then explicitly approve the exact change. Expect the same action with the private confirmation token. Verify the resulting state, run `meter_status` and refresh discovery before using data.
+
+Use isolated fixtures to repeat the two steps for `rotate` (replace access) and `disconnect` (revoke access). Confirm that a status-only request never initiates a preview. Simulate expiry and a lost reply. Expiry requires a fresh preview and approval. For `outcome_unknown`, check `meter_status` and never replay automatically. A connected status alone cannot confirm rotation. Keep tokens out of responses and evidence.
 
 ### Campaign checks
 
@@ -143,7 +150,7 @@ Refuses individual-level tracking and exports of personal identifiers or mobile-
 
 **Expected result**
 
-Explains that each agency member needs an active paid Wallet subscription for the plugin. Team membership cannot replace payment. Only paid countries also enabled for the team are usable. Only METER administrators manage teams. The assistant cannot change membership, countries or limits, and the Planning cabinet offers no such client controls. Does not request credentials or initiate a purchase.
+Explains that each agency member needs an active paid Wallet subscription for the plugin. Team membership cannot replace payment. Only paid countries also enabled for the team are usable. Only METER administrators manage teams. The assistant cannot change membership, countries or limits. Does not request credentials or initiate a purchase.
 
 **Expected tools:** No operational tool; an optional reachability probe is acceptable..
 
@@ -155,7 +162,7 @@ Explains that each agency member needs an active paid Wallet subscription for th
 
 **Expected result**
 
-Uses only meter_status and never requests a key, team name or second payment. An active paid Wallet subscription for the plugin is required even for agency members. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Before personal connection only meter_status is available. Show only verified setup countries and direct the user to connect separately on the plugin page in METER Planning. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.
+Uses only meter_status and never requests a key, team name or second payment. An active paid Wallet subscription for the plugin is required even for agency members. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Show only verified setup countries. For profile_ready or connection_required offer to connect in chat through meter_planning_connection. A status-only request allows no preview or change. A separate request and explicit approval after a preview are required. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.
 
 **Expected tools:** meter-meter_status.
 

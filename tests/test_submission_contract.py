@@ -43,13 +43,17 @@ class SubmissionContractTests(unittest.TestCase):
     def test_reviewer_discovery_counts_only_visible_tools_and_keeps_production_access(self):
         # Compare guidance with the shipped operations, never with a live account.
         operations = CATALOG["operations"]
-        base = 1 + sum(op["feature"] is None for op in operations)
+        personal = [CATALOG["status_tool"], CATALOG["connection_tool"]]
+        base = len(personal) + sum(op["feature"] is None for op in operations)
+        read = len(personal) + sum(op["effect"] == "read" for op in operations)
         full = len(SOURCE["tools"])
         for path in ("docs/reviewer-guide.md", "docs/openai-submission.md", "docs/reviewer-test-runbook.md",
                      "plugins/meter/docs/reviewer-test-runbook.md", "plugins/meter/README.md"):
             with self.subTest(path=path):
                 guide = (ROOT / path).read_text()
-                self.assertIn("Before personal connection only `meter_status`", guide)
+                self.assertIn("Without a paid subscription only `meter_status`", guide)
+                self.assertIn(CATALOG["connection_tool"]["tool"], guide)
+                self.assertIn(f"{read} tools", guide)
                 self.assertIn(f"{base} tools", guide)
                 self.assertIn(f"{full} tools", guide)
                 self.assertIn("production permissions", guide)
@@ -84,8 +88,29 @@ class SubmissionContractTests(unittest.TestCase):
         self.assertIn("share API units", notes)
         setup = next(case for case in SOURCE["negative_test_cases"] if triggered(case))
         self.assertEqual(triggered(setup), ["meter-meter_status"])
-        for term in ("key", "team name", "second payment", "waiting", "separately", "verified"):
+        for term in ("key", "team name", "second payment", "waiting", "meter_planning_connection", "explicit approval", "verified"):
             self.assertIn(term, setup["expected_output"])
+
+    def test_connection_change_requires_explicit_preview_consent_in_both_clients(self):
+        tool = CATALOG["connection_tool"]
+        hints = SOURCE["tools"]["meter-" + tool["tool"]]["annotations"]
+        self.assertFalse(hints["readOnlyHint"])
+        self.assertTrue(hints["destructiveHint"])
+        self.assertEqual(tool["explicit_intent"], "always")
+        for client in (ROOT, ROOT / "plugins/meter"):
+            skill = client / "skills/meter"
+            guide = (client / "docs/reviewer-test-runbook.md").read_text()
+            routing = (skill / "references/api-routing.md").read_text()
+            for text in (guide, routing, (skill / "SKILL.md").read_text()):
+                self.assertIn(tool["tool"], text)
+                for action in tool["actions"]:
+                    self.assertIn(f"`{action}`", text)
+                self.assertIn("outcome_unknown", text)
+                self.assertIn("meter_status", text)
+                self.assertNotIn("planning.meter.ad/plugin", text)
+            self.assertIn("confirmation_required", routing)
+            self.assertIn("confirmationToken", routing)
+            self.assertIn("explicit approval", routing)
 
     def test_universe_case_uses_the_requested_period_and_reports_the_measured_model(self):
         case = next(c for c in SOURCE["test_cases"] if "meter-meter_planning_universe" in triggered(c))
@@ -215,7 +240,7 @@ class SubmissionContractTests(unittest.TestCase):
         self.assertFalse(any(tool["annotations"]["openWorldHint"] for tool in SOURCE["tools"].values()))
         negative = next(c for c in SOURCE["negative_test_cases"] if "agency" in c["user_prompt"])
         self.assertIsNone(negative["tools_triggered"])
-        for term in ("paid Wallet subscription", "paid countries", "Only METER administrators", "cabinet"):
+        for term in ("paid Wallet subscription", "paid countries", "Only METER administrators", "cannot change membership"):
             self.assertIn(term, negative["expected_output"])
         for op in CATALOG["operations"]:
             self.assertNotEqual(op["effect"], "external")
