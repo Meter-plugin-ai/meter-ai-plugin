@@ -17,8 +17,7 @@ RETIRED_TOOLS = {"meter_query_surfaces", "meter_collect_surfaces", "meter_univer
                  "meter_mock_campaign", "meter_ots_reach", "meter_ots_reach_by_surface", "meter_ots_reach_with_broadcast",
                  "meter_ots_report", "meter_statistic_profile_rate", "meter_new_ots", "meter_new_ots_reach",
                  "meter_new_ots_reach_by_surface", "meter_new_ots_reach_with_broadcast", "meter_new_ots_profile_rate"}
-FEATURES = {"generate", "conversion", "segments", "segments_email", "ots_switch", "ots_model_switch",
-            "long_period", "year_period", "full_history"}
+FEATURES = {"generate", "conversion", "ots_switch", "ots_model_switch", "long_period"}
 # Controlled copy only. A diagnostic snapshot is not a source of instructions,
 # even when the server returned a reason and a proposed nextAction.
 REASONS = {
@@ -28,15 +27,15 @@ REASONS = {
     "profile_ready": ("connect", "Your personal group is set up. Use your METER account to connect on the plugin page in METER Planning."),
     "connection_required": ("connect", "Use your METER account to connect on the plugin page in METER Planning."),
     "account_unavailable": ("contact_support", "Contact METER support with the request ID to check your account."),
-    "subscription_required": ("contact_support", "METER is unavailable for this account. Check access with your administrator."),
+    "subscription_required": ("contact_support", "An active paid Wallet subscription for the plugin is required for each user, including agency members. Check existing access with your administrator."),
     "access_changed": ("check_connection", "Access changed. Check your METER connection before continuing."),
     "quota_exceeded": ("wait_until_retry_at_without_loop", "The group has used its API allowance. Wait for the window to reset."),
-    "quota_disabled": ("report_disabled_allowance_without_retry", "API calls are disabled for this group. Contact its administrator."),
+    "quota_disabled": ("report_disabled_allowance_without_retry", "API calls are disabled for this group. Contact a METER administrator."),
     "planning_unavailable": ("retry_later", "Planning is temporarily unavailable. Check status later."),
 }
 GROUPS = {
     "personal": "Only you can see saved campaigns in your personal group and use its API units.",
-    "work": "Work team members can see saved campaigns in Planning and share the API allowance. The plugin checks campaign permissions separately.",
+    "work": "Work team members can see saved campaigns in Planning and share the API allowance. Each member needs paid plugin access. Use only paid countries also available to the team. The plugin checks campaign permissions separately.",
 }
 # Planning problem codes and plugin-side codes -> (diagnosis, next action, calculation state).
 CODES = {
@@ -76,19 +75,12 @@ CODES = {
     "reach_model_invalid": ("method_setting_unavailable", "choose_setting_from_city_catalog", "failed"),
     "reach_model_unavailable": ("method_setting_unavailable", "choose_setting_from_city_catalog", "failed"),
     "city_catalog_required": ("method_setting_unavailable", "choose_setting_from_city_catalog", "failed"),
-    "segment_types_invalid": ("invalid_arguments", "correct_same_request", "failed"),
-    "segment_destination_required": ("invalid_arguments", "correct_same_request", "failed"),
-    "segment_ages_invalid": ("invalid_arguments", "correct_same_request", "failed"),
-    "segment_size_unknown": ("segment_size_unknown", "verify_saved_city_before_confirmation", "failed"),
-    "meta_ad_account_invalid": ("invalid_arguments", "correct_same_request", "failed"),
-    "email_invalid": ("invalid_arguments", "correct_same_request", "failed"),
-    "segment_rejected": ("segment_rejected", "report_rejection_without_retry", "failed"),
     "no_pois": ("invalid_arguments", "correct_same_request", "failed"),
     "too_many_pois": ("invalid_arguments", "correct_same_request", "failed"),
     "unknown_pois": ("invalid_arguments", "use_poi_ids_from_city_listing", "failed"),
     "date_range_invalid": ("period_invalid", "choose_supported_historical_period", "failed"),
-    "period_required": ("period_required", "provide_campaign_dates", "failed"),
-    "period_invalid": ("period_invalid", "correct_campaign_dates", "failed"),
+    "period_required": ("period_required", "provide_both_dates", "failed"),
+    "period_invalid": ("period_invalid", "correct_period_dates", "failed"),
     "no_panel_data": ("no_panel_data", "choose_period_with_panel_data", "unavailable"),
     "no_legs": ("campaign_composition_invalid", "add_city_roster_before_calculation", "failed"),
     "leg_empty": ("campaign_composition_invalid", "add_city_roster_before_calculation", "failed"),
@@ -98,7 +90,6 @@ CODES = {
     "stale_write": ("stale_write", "reload_campaign_and_review_change", "failed"),
     "lock_held": ("lock_held", "check_own_edit_token_and_reread_or_wait", "failed"),
     "lock_not_held": ("lock_not_held", "reread_and_acquire_normally_if_needed", "failed"),
-    "segment_delivery_unknown": ("segment_delivery_unknown", "check_delivery_with_recipient_without_resend", "unknown"),
     "lock_state_uncertain": ("campaign_writes_suspended", "retry_later_without_write", "failed"),
     "campaign_store_unavailable": ("campaign_writes_suspended", "retry_later_without_write", "failed"),
     "campaign_busy": ("campaign_busy", "retry_later", "failed"),
@@ -107,7 +98,6 @@ CODES = {
     "list_incomplete": ("list_incomplete", "retry_listing_later_without_partial_answer", "failed"),
     "checks_timeout": ("checks_timeout", "retry_later_once", "failed"),
     "outcome_unknown": ("outcome_unknown", "reconcile_state_before_any_retry", "unknown"),
-    "segment_timeout": ("outcome_unknown", "check_segment_delivery_before_any_resend", "unknown"),
     "leg_not_calculated": ("leg_not_calculated", "calculate_city_first", "failed"),
     "conversion_window_closed": ("conversion_window_closed", "wait_until_available_on", "unavailable"),
     "poi_not_measurable": ("poi_not_measurable", "choose_calibrated_poi", "unavailable"),
@@ -129,12 +119,12 @@ CODES = {
 # nested data cannot request a retry, a confirmation or a different identity.
 PREFLIGHT_CODES = {
     "date_range_invalid", "feature_not_enabled", "no_legs", "leg_empty", "too_many_surfaces",
-    "not_found", "leg_not_calculated", "conversion_window_closed", "segment_destination_required",
-    "segment_size_unknown", "segment_ages_invalid", "city_catalog_required", "ots_version_unavailable",
+    "not_found", "leg_not_calculated", "conversion_window_closed", "city_catalog_required", "ots_version_unavailable",
     "reach_model_unavailable", "lock_not_held",
 }
 PERIOD_REASONS = {
-    "date_range_invalid": ("dates_required", "date_to_before_date_from", "date_to_too_recent", "period_too_long"),
+    "date_range_invalid": ("dates_required", "date_to_before_date_from", "date_to_too_recent",
+                           "date_from_too_old", "period_too_long"),
     "feature_not_enabled": ("period_too_long", "date_from_too_old"),
 }
 KINDS = {
@@ -148,7 +138,7 @@ KINDS = {
     "configuration": ("service_connection_unavailable", "report_to_meter_connection_operator", "failed"),
 }
 # Only the public MCP correlation UUID is meant for support. An arbitrary
-# upstream ID, path segment or group derived from a subject is not one.
+# upstream ID, request path or group derived from a subject is not one.
 REQUEST_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 INSTANT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2})")
 
@@ -244,8 +234,8 @@ def preflight_issues(error, evidence):
             feature = item.get("feature")
             if isinstance(feature, str) and feature in FEATURES:
                 issue["feature"] = feature
-            if reason == "date_from_too_old":
-                record_date(evidence, "earliest_date_from", item.get("earliestDateFrom"))
+        if issue.get("reason") == "date_from_too_old":
+            record_date(evidence, "earliest_date_from", item.get("earliestDateFrom"))
         elif code == "date_range_invalid" and reason == "date_to_too_recent":
             record_date(evidence, "latest_date_to", item.get("latestDateTo"))
         elif code == "conversion_window_closed":
@@ -416,10 +406,8 @@ def classify(observation):
         if status == 404:
             return set_kind("mcp_route_not_found", "verify_configured_mcp_endpoint")
         if tool in NON_READ_TOOLS and (status in (0, 408) or status >= 500):
-            action = ("check_segment_delivery_before_any_resend" if tool == "meter_planning_leg_segments"
-                      else "reconcile_state_before_any_retry")
             result["message"] = "The outcome is unknown. Do not repeat the action. Check access and the outcome first."
-            return set_kind("outcome_unknown", action, "unknown")
+            return set_kind("outcome_unknown", "reconcile_state_before_any_retry", "unknown")
         if status == 429 or status >= 500:
             return set_kind("mcp_transport_unavailable", "check_transport_then_retry_later")
         if status == 0:
@@ -479,15 +467,6 @@ def classify(observation):
                 return set_kind("limits_unverified", "check_both_api_windows")
             evidence["limits"] = limits
             return set_kind("limits_observed", "compare_both_api_windows")
-        if tool == "meter_planning_leg_segments":
-            data = response["data"]
-            delivery = data.get("delivery") if isinstance(data, dict) else None
-            if isinstance(delivery, dict) and delivery.get("matchesConfirmation") is True:
-                return set_kind("segment_export_started", "report_start_without_resend", "response_received")
-            mismatch = isinstance(delivery, dict) and delivery.get("matchesConfirmation") is False
-            result["message"] = "Check delivery with the recipient. Do not send again."
-            return set_kind("segment_delivery_mismatch" if mismatch else "segment_delivery_unknown",
-                            "check_delivery_with_recipient_without_resend", "unknown")
         if type(response.get("verificationUnits")) is int and response["verificationUnits"] >= 0:
             result["safe_evidence"]["units_spent"] = response["verificationUnits"]
         if tool in NON_READ_TOOLS:
@@ -508,10 +487,8 @@ def classify(observation):
         evidence["outcome"] = error["outcome"]
     if error.get("audience") in ("operator", "user"):
         evidence["audience"] = error["audience"]
-    # An unknown outcome of a change or external send must be reconciled before anything else.
-    if code == "segment_delivery_unknown":
-        return set_kind(*CODES[code])
-    if error.get("outcome") == "unknown" or code in ("outcome_unknown", "segment_timeout"):
+    # A change may already have succeeded. Ignore retry hints until it is reconciled.
+    if error.get("outcome") == "unknown" or code == "outcome_unknown":
         if tool == "meter_planning_lock_acquire" and code == "outcome_unknown":
             # Tokens stay in the requesting session. A redacted snapshot need
             # not contain one for the helper to explain both recovery paths.
@@ -520,11 +497,8 @@ def classify(observation):
                                  "Only the requesting session may use the returned edit token to renew or release "
                                  "this lock. Without it, wait for release or expiry. Never take over your own lock.")
             return set_kind("outcome_unknown", "verify_lock_then_renew_or_release_with_own_token_or_wait", "unknown")
-        segment = tool == "meter_planning_leg_segments" or code == "segment_timeout"
-        action = "check_segment_delivery_before_any_resend" if segment else "reconcile_state_before_any_retry"
-        result["message"] = "The outcome is unknown. Do not repeat the action. " + (
-            "Check delivery with the recipient." if segment else "Verify access and check the saved state first.")
-        return set_kind("outcome_unknown", action, "unknown")
+        result["message"] = "The outcome is unknown. Do not repeat the action. Verify access and check the saved state first."
+        return set_kind("outcome_unknown", "reconcile_state_before_any_retry", "unknown")
     if code not in ("quota_disabled", "quota_exceeded"):
         retry_time(evidence, error, observation["observed_at"])
     if isinstance(code, str) and code in REASONS:
@@ -539,21 +513,16 @@ def classify(observation):
         evidence["features"] = named
         if len(named) == 1:
             evidence["feature"] = named[0]
+    if code in ("period_required", "period_invalid", "date_range_invalid") or any(
+            issue["code"] == "date_range_invalid" or "reason" in issue for issue in issues):
+        result["message"] = ("Supply both dateFrom and dateTo in YYYY-MM-DD format. Use at most 90 calendar days "
+                             "inclusive, starting within the last 13 months (UTC). Keep the requested audience and model.")
+    if "long_period" in named and code in ("feature_not_enabled", "feature_unavailable", "precondition_failed"):
+        result["message"] = (result.get("message", "") + " Paid access includes long_period by default. "
+                             "Check this key's effective permissions before continuing.").strip()
     if issues:
         evidence["issues"] = issues
         return set_kind(*CODES[issues[0]["code"]])
-    if tool == "meter_planning_universe" and code == "no_panel_data":
-        # An undated OTS 1.0 preview covers all available days for the city.
-        return set_kind("no_panel_data", "report_panel_data_unavailable", "unavailable")
-    if code == "confirmation_required" and tool == "meter_planning_leg_segments":
-        confirmation = response.get("confirmation")
-        preview = confirmation.get("preview") if isinstance(confirmation, dict) else None
-        segment = preview.get("segment") if isinstance(preview, dict) else None
-        if (isinstance(segment, dict) and segment.get("sizeUnit") == "people"
-                and type(segment.get("size")) is int and segment["size"] > 0):
-            evidence["segment_size_people"] = segment["size"]
-        else:
-            return set_kind("segment_size_unknown", "verify_saved_city_before_confirmation")
     if code == "lock_held":
         result["message"] = ("A missing or stale edit token can cause this even on your own lock. "
                              "Check this session's token, access and the current campaign version before editing. "
@@ -604,7 +573,7 @@ def diagnose(snapshot):
     return {"schema_version": 1, "versions": versions, "diagnosis": diagnosis,
             "limits": ["Observations are client-reported, not independently authenticated.",
                        "Helper/package, loaded skill and MCP server versions describe different components; no deployment version or incompatibility is inferred.",
-                       "A status response does not validate inventory, campaign changes or calculations; no retry or external action was executed."]}
+                       "A status response does not validate inventory, campaign changes or calculations; no action was executed."]}
 
 
 def main():

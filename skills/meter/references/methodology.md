@@ -21,8 +21,10 @@ Pass each feature reported by `meter_planning_me` with `--feature` (or `--no-fea
 
 ## Periods
 
-- Calculation periods are inclusive, up to 32 days. `long_period` allows up to 90 days and `year_period` up to 366.
-- `dateTo` must be at least two days before today (UTC). `dateFrom` must be within the last 13 months unless the connection has `full_history`.
+- For Universe and campaigns supply both `dateFrom` and `dateTo` as YYYY-MM-DD in chronological order. Universe requires both dates for OTS 1, OTS 2 and the default (omitted `otsVersion`). Never omit dates to broaden the search.
+- Count both endpoints. The maximum is 90 calendar days. Paid plugin access includes `long_period` by default for days 33–90. Verify the effective key features in `meter_planning_me`. Work team rights cannot extend these limits.
+- The earliest `dateFrom` is today in UTC minus 13 calendar months. Carry any excess days into the next month, as in Planning. For example, on 2026-03-31 the earliest start is 2025-03-03.
+- For campaign calculations `dateTo` must be at least two UTC days before today. Universe previews do not inherit this calculation delay.
 - There is no forecast. For a future campaign, choose a comparable recent historical period with the same length and weekday pattern, calculate it, and report it as an estimate by historical analog with both the calculated and the planned period. Record the planned period in the ledger brief.
 - Conversion measurement opens 14 days after the campaign's `dateTo`.
 

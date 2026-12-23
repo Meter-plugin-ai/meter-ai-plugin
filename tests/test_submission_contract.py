@@ -73,7 +73,8 @@ class SubmissionContractTests(unittest.TestCase):
             guide = (client / "docs/reviewer-test-runbook.md").read_text()
             self.assertEqual(guide, runbook.render(SOURCE))
             for text in (guide, (client / "README.md").read_text(), (client / "skills/meter/SKILL.md").read_text()):
-                for term in ("personal group", "work team", "subscription country", "connect", "API units"):
+                for term in ("personal group", "work team", "paid countries", "connect", "API units",
+                             "paid Wallet subscription", "agency", "Only METER administrators manage teams"):
                     self.assertIn(term.lower(), text.lower())
         manifest = json.loads((clients[1] / ".codex-plugin/plugin.json").read_text())
         self.assertEqual(manifest["interface"]["longDescription"], SOURCE["app_info"]["description"])
@@ -89,12 +90,22 @@ class SubmissionContractTests(unittest.TestCase):
     def test_universe_case_uses_the_requested_period_and_reports_the_measured_model(self):
         case = next(c for c in SOURCE["test_cases"] if "meter-meter_planning_universe" in triggered(c))
         start, end = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", case["user_prompt"])
-        self.assertLessEqual(date.fromisoformat(start), date.fromisoformat(end))
+        days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+        self.assertTrue(1 <= days <= 90)
         expected = case["expected_output"]
         self.assertIn(f"dateFrom={start}", expected)
         self.assertIn(f"dateTo={end}", expected)
-        self.assertIn("otsVersion", expected)
-        self.assertIn("people", expected)
+        for term in ("otsVersion", "people", "mandatory", "default", "OTS 1", "13 months", "90 calendar days"):
+            self.assertIn(term, expected)
+        for client in (ROOT, ROOT / "plugins/meter"):
+            guide = (client / "docs/reviewer-test-runbook.md").read_text()
+            self.assertIn(case["user_prompt"], guide)
+            self.assertIn(expected, guide)
+            self.assertIn("OTS 1, OTS 2 and omitted `otsVersion`", guide)
+        manifest = json.loads((ROOT / "plugins/meter/.codex-plugin/plugin.json").read_text())
+        cases = manifest["extensions"]["com.openai"]["review"]["test_cases"]["positive"]
+        packaged = next(c for c in cases if c["prompt"] == case["user_prompt"])
+        self.assertEqual(packaged["expected_behavior"], expected)
 
     def test_saved_case_checks_allowance_before_saving_and_reads_back_before_unlock(self):
         case = next(c for c in SOURCE["test_cases"] if "meter-meter_planning_campaign_create" in triggered(c))
@@ -181,20 +192,40 @@ class SubmissionContractTests(unittest.TestCase):
             changing = [t for t in triggered(case) if effects.get(t, "read") != "read"]
             if changing:
                 self.assertRegex(case["user_prompt"], r"\bI confirm\b", case["description"])
-            # A delete or an external segment export is never part of a positive review replay.
-            self.assertFalse([t for t in triggered(case) if t.endswith(("campaign_delete", "leg_segments"))], case["description"])
+            self.assertFalse([t for t in triggered(case) if t.endswith("_delete")], case["description"])
 
-    def test_segment_export_without_confirmation_is_a_negative_case(self):
-        segments = [c for c in SOURCE["negative_test_cases"] if "segment" in c["user_prompt"].lower()]
-        self.assertTrue(segments)
-        for case in segments:
-            self.assertIsNone(case["tools_triggered"])
-            for term in ("recipient", "confirmation", "size", "rounded reach1", "5–20 digits", "act_"):
-                self.assertIn(term, case["expected_output"])
+    def test_period_checks_follow_the_operation_without_hiding_it_from_discovery(self):
         routing = (ROOT / "skills/meter/references/api-routing.md").read_text()
-        self.assertIn("confirmation.preview.segment.size", routing)
-        self.assertIn("^(act_)?[0-9]{5,20}$", routing)
-        self.assertIn("120.5 gives 121 people", routing)
+        rows = {line.split("`")[1]: line.split("|") for line in routing.splitlines()
+                if line.startswith("| `meter_planning_")}
+        date_operations = {"universe", "campaign_update", "campaign_duplicate", "campaign_calculate",
+                           "leg_calculate", "leg_generate", "leg_boost", "leg_conversion"}
+        for op in CATALOG["operations"]:
+            with self.subTest(tool=op["tool"]):
+                name = op["tool"].removeprefix("meter_planning_")
+                self.assertNotEqual(op["feature"], "long_period")
+                self.assertEqual("long_period" in op["conditional_features"], name in date_operations)
+                self.assertEqual("long_period" in rows[op["tool"]][6], name in date_operations)
+                if name == "universe":
+                    for field in ("dateFrom", "dateTo"):
+                        self.assertIn(field, rows[op["tool"]][5])
+                        self.assertIn(field, op["description"])
+
+    def test_work_team_cannot_enable_audience_delivery_longer_history_or_client_administration(self):
+        self.assertFalse(any(tool["annotations"]["openWorldHint"] for tool in SOURCE["tools"].values()))
+        negative = next(c for c in SOURCE["negative_test_cases"] if "agency" in c["user_prompt"])
+        self.assertIsNone(negative["tools_triggered"])
+        for term in ("paid Wallet subscription", "paid countries", "Only METER administrators", "cabinet"):
+            self.assertIn(term, negative["expected_output"])
+        for op in CATALOG["operations"]:
+            self.assertNotEqual(op["effect"], "external")
+            self.assertNotIn("/team/", op["path"])
+        for root in (ROOT / "skills/meter", ROOT / "plugins/meter"):
+            for path in root.rglob("*"):
+                if path.is_file() and path.suffix in (".md", ".json", ".py", ".mjs"):
+                    self.assertNotRegex(path.read_text().lower(),
+                                        r"segment|full_history|year_period|/plugin/team/|managed-team|x-planning-actor",
+                                        str(path))
 
     def test_cases_do_not_promise_retired_forecast_or_broadcast_features(self):
         for case in SOURCE["test_cases"]:

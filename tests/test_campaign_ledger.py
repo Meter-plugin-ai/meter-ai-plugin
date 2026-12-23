@@ -1,5 +1,6 @@
 """Behavioral checks for whole-program selection and retained request integrity."""
 from copy import deepcopy
+from datetime import date, datetime, timedelta, timezone
 import importlib.util
 import json
 from pathlib import Path
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +66,13 @@ def scenario(ledger, name, surface_ids, reach, cost=None, status="ok", purpose="
 
 
 class CampaignLedgerTests(unittest.TestCase):
+    def setUp(self):
+        # Drafts use today's UTC date. Retained results carry their own timestamps.
+        clock = patch.object(module, "datetime", wraps=datetime)
+        self.clock = clock.start()
+        self.addCleanup(clock.stop)
+        self.clock.now.return_value = datetime(2026, 10, 7, tzinfo=timezone.utc)
+
     def test_best_campaign_can_have_fewer_than_maximum_surfaces(self):
         ledger = fixture()
         scenario(ledger, "filled", list(range(1, 81)), 0.40, 100)
@@ -243,12 +252,55 @@ class CampaignLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(module.LedgerError, "at most 200"):
             module.summarize(ledger)
         ledger = fixture()
-        ledger["brief"]["parameters"].update(dateFrom="2026-06-01", dateTo="2026-08-31", otsVersion=1,
+        ledger["brief"]["parameters"].update(dateFrom="2026-06-03", dateTo="2026-08-31", otsVersion=1,
                                              reachModel={"model": "legacy", "version": "legacy-v4"})
         summary = module.summarize(ledger)
-        self.assertEqual(summary["period_days"], 92)
-        self.assertEqual(summary["period_features"], ["year_period"])
+        self.assertEqual(summary["period_days"], 90)
+        self.assertEqual(summary["period_features"], ["long_period"])
         self.assertEqual(summary["methodology"], "OTS 1, reach model legacy legacy-v4")
+
+    def test_inclusive_period_and_paid_default_for_both_models(self):
+        for version in (1, 2):
+            for days in (1, 32, 33, 90, 91):
+                with self.subTest(ots=version, days=days):
+                    ledger = fixture()
+                    end = date(2026, 10, 5)
+                    start = end - timedelta(days=days - 1)
+                    ledger["brief"]["parameters"].update(otsVersion=version, dateFrom=str(start), dateTo=str(end))
+                    if days > 90:
+                        with self.assertRaisesRegex(module.LedgerError, "90 calendar days"):
+                            module.summarize(ledger)
+                    else:
+                        result = module.summarize(ledger)
+                        self.assertEqual(result["period_days"], days)
+                        self.assertEqual(result["period_features"], ["long_period"] if days > 32 else [])
+        for start, end in (("", "2026-08-31"), ("2026-08-01", None), ("2026-08-02", "2026-08-01"),
+                           ("20260801", "2026-08-31"), ("2026-10-05", "2026-10-06")):
+            ledger = fixture()
+            ledger["brief"]["parameters"].update(dateFrom=start, dateTo=end)
+            with self.subTest(start=start, end=end), self.assertRaises(ValueError):
+                module.summarize(ledger)
+
+    def test_go_calendar_overflow_at_13_month_boundary_and_saved_calculation_date(self):
+        for today, earliest in (("2026-03-31", "2025-03-03"), ("2025-03-31", "2024-03-02"),
+                                ("2026-01-01", "2024-12-01")):
+            with self.subTest(today=today):
+                ledger = fixture()
+                self.clock.now.return_value = datetime.fromisoformat(today).replace(tzinfo=timezone.utc)
+                params = ledger["brief"]["parameters"]
+                params.update(dateFrom=earliest, dateTo=earliest)
+                self.assertEqual(module.summarize(ledger)["period_days"], 1)
+                params["dateFrom"] = str(date.fromisoformat(earliest) - timedelta(days=1))
+                scenario(ledger, "draft", [1], None, status="planned")
+                with self.assertRaisesRegex(module.LedgerError, "13-month"):
+                    module.summarize(ledger)
+        ledger = fixture()
+        row = scenario(ledger, "saved", [1], 0.5)
+        self.clock.now.return_value = datetime(2029, 1, 1, tzinfo=timezone.utc)
+        self.assertIsNotNone(module.summarize(ledger)["best"])
+        row["result"]["calculated_at"] = "2027-09-02T00:01:00Z"
+        with self.assertRaisesRegex(module.LedgerError, "13-month"):
+            module.summarize(ledger)
 
     def test_planning_reach1_people_and_thousands_unit_are_explicit(self):
         ledger = fixture()

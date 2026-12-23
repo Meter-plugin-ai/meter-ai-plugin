@@ -6,7 +6,9 @@ Use an existing METER account. Installation and OAuth sign-in grant no additiona
 
 ## Connect Planning
 
-After payment and activation, Planning registers the recipient and creates or reuses a personal group with the subscription country. A renewal keeps the same group and saved campaigns. If you already belong to a work team, you stay there. Your subscription does not change your colleagues' permissions. If your team lacks the country, contact METER support.
+Every user, including each agency member, needs an active paid Wallet subscription for the plugin. After payment and activation, Planning creates or reuses your personal group with the subscription country. Renewing keeps your group and saved campaigns. Personal access covers your paid countries. If you already belong to a work team, you stay there and can use only your paid countries that the team also has. Contact METER support if a paid country is missing.
+
+Only METER administrators manage teams. Team membership, countries and limits cannot be changed through the plugin or the Planning cabinet. You can connect, rotate or disconnect your own access. Removal from a team stops access through that connection immediately.
 
 Sign in to [the plugin page in METER Planning](https://planning.meter.ad/plugin) with your METER account and select **Connect**. You never need to paste a key, name a team or pay again to connect. Ask “Check my Planning status and available countries.” While a profile or country is being checked, wait for confirmation. A country shown during setup becomes usable only after Planning verifies your personal connection and lists it as available.
 
@@ -42,7 +44,7 @@ When a calculation is blocked, check all `error.issues[]` for the period, missin
 
 ## ChatGPT preparation
 
-The bundled [reviewer runbook](docs/reviewer-test-runbook.md) contains the prepared prompts and expected behavior. Before personal connection only `meter_status` is available. With all tool permissions, expect 24 tools without optional features or 28 tools with `conversion`, `generate` and `segments`, including status. Keep production permissions unchanged. Use synthetic local cases for inaccessible tools.
+The bundled [reviewer runbook](docs/reviewer-test-runbook.md) contains the prepared prompts and expected behavior. Before personal connection only `meter_status` is available. With all tool permissions, expect 24 tools without optional features or 27 tools with `conversion` and `generate`, including status. Keep production permissions unchanged. Use synthetic local cases for inaccessible tools.
 
 Merge this client into `main` only after the live MCP has switched to the Planning catalog. Submission and publication each require separate authorization. The complete `meter-chatgpt-VERSION.zip` includes listing text, logo, the public MCP endpoint and the bundled skill. The standalone skill omits branding and the connection configuration.
 
@@ -51,11 +53,13 @@ For a development connection, use ChatGPT's supported custom MCP/plugin setup an
 ## Try it
 
 - “Find three sellable surfaces in Tashkent, Uzbekistan and show their digital flag.”
-- “Calculate Universe for ages 20–45, all genders and income groups A, B and C in that city.”
+- “Calculate the audience Universe in Tashkent from 2026-09-01 through 2026-09-07 for ages 20–45, all genders and income groups A, B and C. Use the city's default OTS model.”
 - “Create a test campaign for 1–7 September 2026 with those surfaces and calculate OTS, LTS and Reach 1+. I confirm creating it.”
 - “Create an XLSX address program from that saved campaign with city totals and a numbered city map.”
 
-Use geography and a historical period covered by your connection. The skill takes city IDs and OTS settings from the city catalog (see [methodology](skills/meter/references/methodology.md)), reports city OTS/LTS as contacts after one conversion from thousands, takes Reach 1+ people from the saved result and treats a missing Reach frequency as unavailable. For future dates it reports an estimate by historical analog, never a forecast. Campaign changes run only on your request; deletion, country changes, lock takeovers and audience segment exports need explicit confirmation, and segment exports are never retried automatically. Spreadsheet creation needs file-authoring tools in the client; otherwise the assistant must say it returned a table, not an XLSX.
+Use geography and a historical period covered by your connection. Universe requires both `dateFrom` and `dateTo` for OTS 1, OTS 2 and the city default. Use at most 90 calendar days inclusive, starting within the last 13 months (UTC). Paid access includes `long_period` by default. Campaign calculations end at least two UTC days before today.
+
+The skill takes city IDs and OTS settings from the city catalog (see [methodology](skills/meter/references/methodology.md)), reports city OTS/LTS as contacts after one conversion from thousands, takes Reach 1+ people from the saved result and treats a missing Reach frequency as unavailable. For future dates it reports an estimate by historical analog, never a forecast. Campaign changes run only on your request. Deletion, country changes and lock takeovers need explicit confirmation. Spreadsheet creation needs file-authoring tools in the client; otherwise the assistant must say it returned a table, not an XLSX.
 
 Client-ready address programs include a map unless the user requests a table-only export. The map and address table use the same sourced coordinates and sequence-to-ID mapping. Missing map inputs or tools must be disclosed; the public package supplies no monitoring heatmap or operator prices. See [Excel export requirements](skills/meter/references/excel-export.md).
 

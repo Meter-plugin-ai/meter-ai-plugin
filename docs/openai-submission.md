@@ -2,13 +2,15 @@
 
 ## Version 2.0.0 preparation — METER Planning migration
 
-Version 2.0.0 replaces the 16 v4 tools with `meter_status` and 27 Planning operations in the [routing guide](../skills/meter/references/api-routing.md). The current tool list depends on personal access. Review personal group privacy and work team sharing separately. Payment and activation assign the subscription country to a personal group. An existing work team keeps its permissions. Connecting Planning is a separate user action.
+Version 2.0.0 replaces the 16 v4 tools with `meter_status` and 26 Planning operations in the [routing guide](../skills/meter/references/api-routing.md). Each user, including agency members and reviewers, needs an active paid Wallet subscription for the plugin and a separate personal connection. Check personal and work access separately. Personal access covers paid countries. Work access covers only paid countries also enabled for the team. Only METER administrators manage teams.
 
-The manifest declares Read and Write. Three writes can clear results and therefore carry a destructive warning. Separate confirmation depends on the action and arguments. Only a confirmed segment export delivers outside METER. The review cases feed both the generated runbook and the OpenAI manifest. A matching hosted catalog, dedicated reviewer replay, MCP scan and portal import still require separate verification.
+Universe requires both `dateFrom` and `dateTo` for OTS 1, OTS 2 and the city default. Use at most 90 calendar days inclusive, starting within the last 13 months (UTC). Paid access includes `long_period` by default. Campaign calculations end at least two UTC days before today.
+
+The manifest declares Read and Write. Three writes can clear results and therefore carry a destructive warning. Separate confirmation depends on the action and arguments. No tool delivers audiences to third parties or manages teams. The review cases feed both the generated runbook and the OpenAI manifest. A matching hosted catalog, dedicated reviewer replay, MCP scan and portal import still require separate verification.
 
 Merge the client into `main` only after the live MCP has switched to the Planning catalog. Confirm the switch using authorized discovery. Preparing archives or merging the client authorizes neither submission nor publication.
 
-For ChatGPT review, compare discovery with the signed-in account's existing permissions. Before personal connection only `meter_status` is available. With a ready profile, effective country and full tool permissions, expect 24 tools without optional features or 28 tools with `conversion`, `generate` and `segments`, including status. Restricted accounts can expose fewer tools. Never expand production permissions to match the manifest. Use synthetic fixtures for missing combinations and record those checks separately.
+For ChatGPT review, compare discovery with the signed-in account's existing permissions. Before personal connection only `meter_status` is available. With a ready profile, effective country and full tool permissions, expect 24 tools without optional features or 27 tools with `conversion` and `generate`, including status. Restricted accounts can expose fewer tools. Never expand production permissions to match the manifest. Use synthetic fixtures for missing combinations and record those checks separately.
 
 ## Resubmission preparation — 7 November 2026
 

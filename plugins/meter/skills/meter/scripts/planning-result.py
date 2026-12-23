@@ -70,7 +70,7 @@ def convert(campaign, ledger, source_reference, expected_ids=None):
     ledger_module.no_secrets(ledger)
     brief = ledger["brief"]
     parameters = brief["parameters"]
-    ledger_module.validate_parameters(parameters)
+    start, end, _ = ledger_module.validate_parameters(parameters)
     objective = brief["objective"]
     frequency, basis = objective["frequency"], objective["contact_basis"]
     require(isinstance(source_reference, str) and source_reference.strip(), "source reference required")
@@ -153,7 +153,7 @@ def convert(campaign, ledger, source_reference, expected_ids=None):
     require(len({r["id"] for r in rows}) == len(rows), "per-surface results contain duplicate IDs")
     scenario = {"request": request, "campaign": {"id": campaign["id"], "version": version}, "status": "ok", "result": result}
     # Validate the produced result exactly as the ledger will.
-    ledger_module.validate_result("readback", result, objective, len(surface_ids))
+    ledger_module.validate_result("readback", result, objective, len(surface_ids), start, end)
     limitations = []
     if order_preserved is False:
         limitations.append("Planning returned the roster in a different order; the ledger uses the saved order.")

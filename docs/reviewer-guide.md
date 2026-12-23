@@ -4,21 +4,23 @@
 
 Name: METER. Publisher: METER / GEOMOTIVE. Purpose: OOH/DOOH inventory discovery, audience planning and saved METER Planning campaigns. Website: https://meter.ad. Source: https://github.com/Meter-plugin-ai/meter-ai-plugin. MCP: https://mcp.meter.ad/meter/mcp (Streamable HTTP, OAuth).
 
-Install using the README and sign in through the client. Use privately arranged, dedicated reviewer access to Uzbekistan with enough units in both the 5-hour and 7-day windows. The reviewer role alone provides no access. After payment and activation, Planning sets up the recipient's personal group with the subscription country or leaves an existing work team unchanged. The user connects the plugin separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Never request a key, a team name or another payment.
+Install using the README and sign in through the client. Use privately arranged, dedicated reviewer access to Uzbekistan with enough units in both the 5-hour and 7-day windows. Every user, including an agency member or reviewer, needs an active paid Wallet subscription for the plugin. Only paid countries are usable, limited further to the team's countries for work access. After payment and activation, Planning sets up the recipient's personal group with the subscription country or leaves an existing work team unchanged. The user connects the plugin separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Never request a key, a team name or another payment.
 
 ## Canonical OpenAI cases
 
-In ChatGPT, check tool discovery before and after connecting Planning. Before personal connection only `meter_status` is available. After connection, with an effective country and all tool permissions, expect 24 tools without optional features and 28 tools with `conversion`, `generate` and `segments`. Both totals include status. Conversion exposes two tools. Email delivery requires `segments_email` and adds no tool. Restricted accounts can see fewer. Keep production permissions unchanged. Reproduce missing combinations locally with synthetic accounts and distinguish these results from reviewer evidence.
+In ChatGPT, check tool discovery before and after connecting Planning. Before personal connection only `meter_status` is available. After connection, with an effective country and all tool permissions, expect 24 tools without optional features and 27 tools with `conversion` and `generate`. Both totals include status. Conversion exposes two tools. Generate exposes one. The default paid `long_period` feature adds no tool. Restricted accounts can see fewer. Keep production permissions unchanged. Reproduce missing combinations locally with synthetic accounts and distinguish these results from reviewer evidence.
 
 Use the [reviewer runbook](reviewer-test-runbook.md) for the exact prompts, tools and expected results generated from `chatgpt-app-submission.json`. Test both visibility explanations before the first save. In a personal group, only the recipient sees campaigns and spends API units. In a work team, members see campaigns in Planning and share units. The plugin additionally checks ownership and explicit permission. A preconnection country or a successful status response alone cannot establish readiness. Check the current profile, effective country and available tools.
 
-The authorized calculation case saves one campaign. Check the saved version and actual API charges. Use synthetic fixtures for refusals and uncertain writes. Keep private identifiers, raw errors and tool tokens out of recordings. Supplemental spreadsheet checks are separate. Never send a segment during review.
+The authorized calculation case saves one campaign. Check the saved version and actual API charges. Use synthetic fixtures for refusals and uncertain writes. Keep private identifiers, raw errors and tool tokens out of recordings. Supplemental spreadsheet checks are separate.
+
+Universe requires both `dateFrom` and `dateTo` for OTS 1, OTS 2 and the city default. Use at most 90 calendar days inclusive, starting within the last 13 months (UTC). Paid access includes `long_period` by default. Campaign calculations end at least two UTC days before today. Check both date limits with synthetic examples. Only METER administrators manage teams. Test that a removed member loses access immediately, even with a previously ready status.
 
 The plugin uses existing-account access only. It does not sell subscriptions, promote upgrades or provide transactional links, checkout, top-ups or payments. An unavailable entitlement is an access limitation, not an invitation to purchase.
 
 ## Review boundaries
 
-No ad buying/booking, personal tracking, permit-owner matching or direct database access is shipped. Version 2.0.0 declares Write capability because campaign tools save state; destructive changes need an edit lock and explicit intent, and segment exports need explicit confirmation. See verification.md for which release checks were actually completed.
+No ad buying/booking, personal tracking, permit-owner matching or direct database access is shipped. Version 2.0.0 declares Write capability because campaign tools save state. Destructive changes need an edit lock and explicit intent. No audience delivery or team controls are available. See verification.md for which release checks were actually completed.
 
 ## Claude directory submission fields
 

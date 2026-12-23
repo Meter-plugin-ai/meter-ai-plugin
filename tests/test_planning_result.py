@@ -58,6 +58,16 @@ def brief(frequency=1, basis="ots"):
 
 
 class ReadbackTests(unittest.TestCase):
+    def test_calculation_window_uses_utc_day_of_saved_result(self):
+        saved = campaign()
+        results = saved["legs"][0]["results"]
+        results["calculatedAt"] = "2026-09-09T05:00:00+05:00"
+        readback.convert(saved, brief(), "saved.json")
+        for stamp in ("2026-09-09T04:59:59+05:00", "2027-10-02T00:00:00Z"):
+            results["calculatedAt"] = stamp
+            with self.subTest(stamp=stamp), self.assertRaises(readback.LedgerError):
+                readback.convert(saved, brief(), "saved.json")
+
     def test_conflicting_or_denied_campaign_readback_cannot_restore_cached_results(self):
         payload = {"ok": True, "operation": "meter_planning_campaign_get", "data": campaign()}
         denial = {"ok": False, "error": {"code": "access_changed", "detail": "PRIVATE"}}

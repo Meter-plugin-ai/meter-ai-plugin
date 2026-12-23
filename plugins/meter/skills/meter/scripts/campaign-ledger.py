@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate a local METER Planning comparison ledger; no network or credential access."""
 import argparse
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import hashlib
 import json
@@ -28,7 +28,7 @@ FORBIDDEN_KEYS = {
 PRIVATE_REFERENCE = re.compile(r"personal-[a-f0-9]{64}|/personal-access/|/integration/users/|\bsub_[a-z0-9_-]+", re.I)
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 MAX_CITY_SURFACES = 200  # documented per-city calculation limit
-MAX_PERIOD_DAYS = 366     # longest documented period (year_period)
+MAX_PERIOD_DAYS = 90
 REACH_PEOPLE_TOLERANCE = 0.005
 
 
@@ -66,6 +66,7 @@ def object_value(value, label):
 def timestamp(value, label):
     parsed = datetime.fromisoformat(nonblank(value, label).replace("Z", "+00:00"))
     require(parsed.utcoffset() is not None, f"{label}: timezone required")
+    return parsed.astimezone(timezone.utc).date()
 
 
 def ids(values, label, allow_empty=True):
@@ -102,15 +103,20 @@ def no_secrets(value, label="ledger"):
 def period(parameters):
     start = date.fromisoformat(nonblank(parameters.get("dateFrom"), "dateFrom"))
     end = date.fromisoformat(nonblank(parameters.get("dateTo"), "dateTo"))
+    require(start.isoformat() == parameters["dateFrom"] and end.isoformat() == parameters["dateTo"],
+            "dateFrom and dateTo must use YYYY-MM-DD")
     require(start <= end, "dateFrom exceeds dateTo")
     days = (end - start).days + 1
-    require(days <= MAX_PERIOD_DAYS, "period exceeds the longest documented Planning period")
+    require(days <= MAX_PERIOD_DAYS, "plugin period exceeds 90 calendar days inclusive")
     return start, end, days
 
 
-def period_features(days):
-    """Account features that the documented period rules require; not an access grant."""
-    return ["year_period"] if days > 90 else ["long_period"] if days > 32 else []
+def validate_calculation_window(start, end, as_of):
+    # Match Planning's UTC AddDate(0, -13, 0), including overflow into the next month.
+    year, month = divmod(as_of.year * 12 + as_of.month - 1 - 13, 12)
+    earliest = date(year, month + 1, 1) + timedelta(days=as_of.day - 1)
+    require(start >= earliest, "dateFrom is older than the plugin's 13-month history")
+    require(end <= as_of - timedelta(days=2), "dateTo must precede the calculation by at least two UTC days")
 
 
 def validate_audience(audience, ots_version):
@@ -147,11 +153,11 @@ def validate_parameters(parameters):
     require(isinstance(country, str) and re.fullmatch(r"[A-Z]{2}", country), "country: expected an uppercase ISO alpha-2 code")
     city = nonblank(parameters["city"], "city")
     require(city == city.strip() and city == city.lower(), "city: use the exact lowercase Planning city ID")
-    period(parameters)
     integer(parameters["spotDuration"], "spotDuration")
     require(parameters["otsVersion"] in (1, 2) and type(parameters["otsVersion"]) is int, "otsVersion: expected 1 or 2")
     validate_audience(parameters["audience"], parameters["otsVersion"])
     validate_reach_model(parameters["reachModel"])
+    return period(parameters)
 
 
 def methodology(parameters):
@@ -175,7 +181,7 @@ def validate_planned_period(value):
     return value
 
 
-def validate_result(name, result, objective, surface_count):
+def validate_result(name, result, objective, surface_count, start, end):
     object_value(result, f"{name}.result")
     require(result.get("scope") == "city", f"{name}: Reach must describe the whole program in one city")
     frequency = objective["frequency"]
@@ -199,7 +205,8 @@ def validate_result(name, result, objective, surface_count):
                 f"{name}: city OTS/LTS must keep the Planning unit contact_units=thousands")
     if result.get("measured_surfaces") is not None:
         integer(result["measured_surfaces"], f"{name}.measured_surfaces", 0, surface_count)
-    timestamp(result.get("calculated_at"), f"{name}.calculated_at")
+    # Saved evidence should still validate when opened later.
+    validate_calculation_window(start, end, timestamp(result.get("calculated_at"), f"{name}.calculated_at"))
     nonblank(result.get("source_reference"), f"{name}.source_reference")
 
 
@@ -212,7 +219,7 @@ def summarize(ledger):
     no_secrets(ledger)
     brief = object_value(ledger["brief"], "brief")
     parameters = brief["parameters"]
-    validate_parameters(parameters)
+    start, end, days = validate_parameters(parameters)
     planned = validate_planned_period(brief.get("planned_period"))
     objective = object_value(brief["objective"], "objective")
     require(objective.get("metric") == "city_reach_n_plus", "objective must be city Reach N+")
@@ -243,6 +250,8 @@ def summarize(ledger):
     stop = search.get("stop_reason")
     require(stop is None or isinstance(stop, str) and bool(stop.strip()), "invalid stop_reason")
     require(isinstance(ledger["scenarios"], list), "scenarios: expected a list")
+    if not ledger["scenarios"] or any(isinstance(s, dict) and s.get("status") == "planned" for s in ledger["scenarios"]):
+        validate_calculation_window(start, end, datetime.now(timezone.utc).date())
     names, latest, request_keys = {}, {}, {}
     attempts = failed = search_calls = final_calls = 0
     units_recorded, units_complete = 0, True
@@ -309,7 +318,7 @@ def summarize(ledger):
         campaign = object_value(scenario.get("campaign"), f"{name}.campaign")
         require(isinstance(campaign.get("id"), str) and UUID.fullmatch(campaign["id"]), f"{name}.campaign.id: expected a Planning UUID")
         integer(campaign.get("version"), f"{name}.campaign.version")
-        validate_result(name, scenario["result"], objective, len(selected))
+        validate_result(name, scenario["result"], objective, len(selected), start, end)
     require(search_calls <= limit, "search evaluation limit exceeded")
     successful = [s for s in latest.values() if s["status"] == "ok"]
     successful.sort(key=lambda s: (-s["result"]["reach_fraction"], len(s["request"]["surfaceIds"]), s["name"]))
@@ -324,7 +333,6 @@ def summarize(ledger):
         require(latest[request_keys[final_name]]["name"] == final_name, "final validation was superseded by another attempt")
         require(stop is not None, "completed selection requires a stopping reason")
         confirmed = True
-    start, end, days = period(parameters)
     limitations = ["Best tested program only; global optimality and booking availability are unverified."]
     if inventory["coverage"] != "complete":
         limitations.append("Inventory pool is " + inventory["coverage"] + ".")
@@ -359,7 +367,7 @@ def summarize(ledger):
     return {
         "schema_version": 2, "brief_id": digest(brief), "comparison_id": comparison_id,
         "methodology": methodology(parameters), "contact_basis": objective["contact_basis"],
-        "frequency": frequency, "period_days": days, "period_features": period_features(days),
+        "frequency": frequency, "period_days": days, "period_features": ["long_period"] if days > 32 else [],
         "planned_period": planned, "eligible_count": len(eligible), "inventory_coverage": inventory["coverage"],
         "calculation_attempts": attempts, "unique_requests_attempted": len(latest), "failed_attempts": failed,
         "unique_rosters_attempted": len({tuple(sorted(s["request"]["surfaceIds"])) for s in latest.values()}),

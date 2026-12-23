@@ -6,14 +6,13 @@
   "effects": {
     "read": "Reads or suggests data; saves nothing in Planning",
     "write": "Creates or saves campaign state, results or edit locks. Some writes clear saved results.",
-    "destructive": "Deletes a campaign or city",
-    "external": "Starts an irreversible delivery outside METER"
+    "destructive": "Deletes a campaign or city"
   },
   "status_tool": {
     "tool": "meter_status",
     "effect": "read",
     "units": 0,
-    "description": "Read-only sign-in and Planning status. Before connection, verified countries under planning are for display only. Data requires ready, an active personal profile and effective countries.",
+    "description": "Read-only sign-in and Planning status. Every user, including an agency member, needs an active paid Wallet subscription for the plugin. Only effective countries in a ready profile permit data access.",
     "destructive_hint": false
   },
   "operations": [
@@ -32,7 +31,7 @@
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": null,
-      "description": "Countries and features available to the signed-in user after access checks"
+      "description": "Effective paid countries and features of this connection. Work team members can use only paid countries also available to their team."
     },
     {
       "tool": "meter_planning_limits",
@@ -94,13 +93,15 @@
       "effect": "read",
       "destructive_hint": false,
       "feature": null,
-      "conditional_features": [],
+      "conditional_features": [
+        "long_period"
+      ],
       "lock_protected": false,
       "edit_token": null,
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": "countryCode",
-      "description": "Panel audience in people for one city and OTS model. OTS 2.0 requires a period."
+      "description": "Panel audience in people. Always supply dateFrom and dateTo for OTS 1, OTS 2 or an omitted otsVersion. Maximum 90 calendar days inclusive, starting no earlier than 13 months ago."
     },
     {
       "tool": "meter_planning_pois",
@@ -247,7 +248,9 @@
       "effect": "write",
       "destructive_hint": true,
       "feature": null,
-      "conditional_features": [],
+      "conditional_features": [
+        "long_period"
+      ],
       "lock_protected": true,
       "edit_token": "required",
       "takes_version": true,
@@ -281,7 +284,9 @@
       "effect": "write",
       "destructive_hint": false,
       "feature": null,
-      "conditional_features": [],
+      "conditional_features": [
+        "long_period"
+      ],
       "lock_protected": false,
       "edit_token": null,
       "takes_version": false,
@@ -387,9 +392,7 @@
       "destructive_hint": false,
       "feature": null,
       "conditional_features": [
-        "long_period",
-        "year_period",
-        "full_history"
+        "long_period"
       ],
       "lock_protected": false,
       "edit_token": null,
@@ -408,9 +411,7 @@
       "destructive_hint": false,
       "feature": null,
       "conditional_features": [
-        "long_period",
-        "year_period",
-        "full_history"
+        "long_period"
       ],
       "lock_protected": false,
       "edit_token": null,
@@ -429,9 +430,7 @@
       "destructive_hint": false,
       "feature": "generate",
       "conditional_features": [
-        "long_period",
-        "year_period",
-        "full_history"
+        "long_period"
       ],
       "lock_protected": false,
       "edit_token": null,
@@ -450,9 +449,7 @@
       "destructive_hint": false,
       "feature": null,
       "conditional_features": [
-        "long_period",
-        "year_period",
-        "full_history"
+        "long_period"
       ],
       "lock_protected": false,
       "edit_token": null,
@@ -470,32 +467,15 @@
       "effect": "write",
       "destructive_hint": false,
       "feature": "conversion",
-      "conditional_features": [],
+      "conditional_features": [
+        "long_period"
+      ],
       "lock_protected": false,
       "edit_token": null,
       "takes_version": false,
       "explicit_intent": "never",
       "country_argument": null,
       "description": "Measures conversion to chosen points of sale and saves it in the city; opens 14 days after dateTo"
-    },
-    {
-      "tool": "meter_planning_leg_segments",
-      "method": "POST",
-      "path": "/campaigns/{campaignId}/legs/{city}/segments",
-      "units": 1,
-      "verification_units": null,
-      "effect": "external",
-      "destructive_hint": true,
-      "feature": "segments",
-      "conditional_features": [
-        "segments_email"
-      ],
-      "lock_protected": false,
-      "edit_token": null,
-      "takes_version": false,
-      "explicit_intent": "always",
-      "country_argument": null,
-      "description": "Exports mobile-device IDs to a confirmed Meta account (5–20 digits with optional act_), email or both. Confirm the city, types, recipients and preview size in people (rounded reach1). Never resend automatically."
     }
   ]
 }

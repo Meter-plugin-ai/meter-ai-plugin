@@ -10,8 +10,7 @@ from pathlib import Path
 import sys
 
 
-FEATURES = {"generate", "conversion", "segments", "segments_email", "ots_switch", "ots_model_switch",
-            "long_period", "year_period", "full_history"}
+FEATURES = {"generate", "conversion", "ots_switch", "ots_model_switch", "long_period"}
 
 
 class RoutingError(ValueError):

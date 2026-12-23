@@ -70,7 +70,7 @@ for op in [catalog["status_tool"], *operations]:
     name, effect = op["tool"], op["effect"]
     hints = submission["tools"]["meter-" + name]["annotations"]
     assert hints == {"readOnlyHint": effect == "read", "destructiveHint": op["destructive_hint"],
-                     "openWorldHint": effect == "external"}, (name, effect, hints)
+                     "openWorldHint": False}, (name, effect, hints)
 assert submission["test_cases"] and submission["negative_test_cases"]
 routing = (root / "skills/meter/references/api-routing.md").read_text()
 missing = [name for name in effects if f"`{name}`" not in routing]

@@ -10,12 +10,12 @@ Interpret "Reach 5+" as the projected unique audience with at least five contact
 
 ## Before the first save
 
-Use a current `meter_status` from the requested connection. Sign-in alone grants no country. Stop on pending setup, inconsistent status or a missing country. Follow [diagnostics](diagnostics.md). Tell the user where the campaign will be visible and who spends the units, using the verified `data.planning.group`.
+Use a current `meter_status` from the requested connection. Every user, including an agency member, needs an active paid Wallet subscription for the plugin. Personal access covers paid countries. Work access covers only paid countries also enabled for the team. Stop on pending setup, inconsistent status or a missing country. Follow [diagnostics](diagnostics.md). Tell the user where the campaign will be visible and who spends the units, using the verified `data.planning.group`.
 
 - **Personal group** (`personal`). “Only you will see this campaign in your personal group and use its API allowance.”
 - **Work team** (`work`). “Team members can see this campaign in Planning and share the API allowance. In the plugin you also need ownership or explicit permission for the campaign.”
 
-A request for advice, a cost estimate or a preview alone does not authorize a save. Use one draft when the user requests a saved calculation. Obtain intent for changes, further drafts and additional calculations. Reuse one draft for an authorized search. Explain that replacing the roster clears the city's results. Use the latest version and your own edit lock per [routing](api-routing.md). Preserve separate confirmation for country change, deletion, takeover and external delivery.
+A request for advice, a cost estimate or a preview alone does not authorize a save. Use one draft when the user requests a saved calculation. Obtain intent for changes, further drafts and additional calculations. Reuse one draft for an authorized search. Explain that replacing the roster clears the city's results. Use the latest version and your own edit lock per [routing](api-routing.md). Preserve separate confirmation for country change, deletion and takeover.
 
 ### Budget API units
 
@@ -83,5 +83,7 @@ The ledger structure (values illustrate the shape; copy the user's actual brief)
 `parameters` contains exactly these eight fields; `audience` uses the Planning fields (income as a sorted subset of A, B, C; optional `haveKids` and `urbanRural` only with OTS 2). `planned_period` is `null` unless the result is a historical analog for future dates. A scenario's `request` is `parameters` plus the ordered `surfaceIds` that were saved.
 
 For each scenario store `name`, `request`, `status` (`planned`, `ok`, `no_data`, `error`), `purpose` (`search` or `final_validation`) and optional `units`. An `ok` scenario has `campaign` (`id`, `version`) and `result` with `scope: "city"`, `frequency` and `contact_basis` matching the objective, `reach_fraction` in [0,1], positive `universe`, optional `reach_people` (Reach 1+ OTS only), optional `ots`/`lts` with `contact_units: "thousands"`, optional `measured_surfaces`, a timezone-aware `calculated_at` and `source_reference`. A failed attempt keeps a `failure` with `recorded_at` and `source_reference` and no media result. An optional `cost` follows the bound `ledger_cost` from the inventory/budget helper.
+
+The ledger checks [calculation dates](methodology.md#periods) against UTC today for a new or planned calculation and against the recorded UTC calculation date for a saved result. The limit is 90 calendar days inclusive, with the start within 13 months and the end at least two days before calculation. Always recheck current access and dates before reusing a period for a new call.
 
 The helper reports the methodology, period length and required period features, the best scenario with its people count (Planning Reach 1+ people when available, otherwise fraction × that result's Universe), unit totals when every attempt recorded them, and limitations such as a historical analog, a partial measurement or a partial pool. Object-key order is irrelevant; the order of surface IDs is significant. After a repeated attempt, the latest outcome for that request governs.

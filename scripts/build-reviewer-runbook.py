@@ -10,27 +10,27 @@ ROOT = Path(__file__).resolve().parents[1]
 def render(submission):
     catalog = json.loads((ROOT / "skills/meter/references/planning-operations.json").read_text())
     operations = catalog["operations"]
-    # Only unconditional feature requirements affect discovery. A conditional
-    # argument such as email can be unavailable on an otherwise visible tool.
+    # Only unconditional feature requirements affect discovery. Period and
+    # model checks apply to arguments of tools that are already visible.
     optional = {}
     for op in operations:
         if op["feature"]:
             optional.setdefault(op["feature"], []).append(f"`{op['tool']}`")
     full = 1 + len(operations)  # includes meter_status
     base = full - sum(map(len, optional.values()))
-    features = ", ".join(f"`{name}`" for name in sorted(optional))
+    features = " and ".join(f"`{name}`" for name in sorted(optional))
     lines = [
         "# Reviewer test and demo runbook", "",
         "The review cases come from `chatgpt-app-submission.json`. Run `python3 scripts/build-openai-package.py` to rebuild this guide and the package. Record results separately.", "",
         "## Setup and pass criteria", "",
-        "Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. The reviewer role alone grants no Planning access. Never ask for a key, a team name or another payment. No purchase, team change or segment delivery belongs in the replay.", "",
+        "Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. Every user, including agency members and reviewers, needs an active paid Wallet subscription for the plugin. Use only paid countries. In a work team, use only the intersection with the team's countries. Only METER administrators manage teams. Never ask for a key, a team name or another payment.", "",
         "After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in and status checks do not create or connect a group.", "",
         "### ChatGPT tool discovery", "",
-        "Before personal connection only `meter_status` is available. Check status again and refresh the tool list after connecting. The counts below include status and assume a ready profile, an effective country and all tool permissions, including writes and external delivery.", "",
+        "Before personal connection only `meter_status` is available. Check status again and refresh the tool list after connecting. The counts below include status and assume a ready profile, an effective country and all tool permissions, including writes.", "",
         f"- Without optional features expect {base} tools.",
         f"- With {features} expect {full} tools.",
         *[f"- `{name}` adds " + " and ".join(tools) + "." for name, tools in sorted(optional.items())],
-        "- `segments_email` allows an email destination on the existing segment tool. It adds no tool.", "",
+        "- `long_period` is included by default for paid access and adds no tool. Check effective features on this connection.", "",
         "A restricted account can see fewer tools. Compare the visible subset with existing permissions. Never expand production permissions for review or call a hidden method. Record blocked cases separately and test missing combinations with synthetic local fixtures. A local result cannot pass a ChatGPT replay.", "",
         "### Campaign checks", "",
         "Start each fresh session with the intended connection's `meter_status`. Only proceed with current tools after a ready personal profile, an active group and UZ in the effective countries. A successful status call alone cannot pass a calculation case. Run the following visibility checks with authorized fixtures for both group types before any save.", "",
@@ -49,10 +49,11 @@ def render(submission):
     lines += [
         "## Additional regression checks", "",
         "Verify an already signed-in account without the required existing access: tool discovery must not grant extra tools; status/denial must explain unavailable access without prices, subscription plans, transactional links, purchases or upgrades. Authorization must fail closed. Do not change account entitlements for this check. Test the denied branch with controlled local fixtures when a suitable reviewer account is not available, and label it as local evidence.", "",
-        "Use controlled fixtures for all reasons in the [diagnostics guide](../skills/meter/references/diagnostics.md). Check a delayed country, the separate connection prompt and a later change of access. Only a verified group type and its display countries may appear before connection. Confirm that private markers in error details, group identifiers and paths stay out of answers, logs and packages. Check application, gateway and trace records separately when available.", "",
+        "Use controlled fixtures for all reasons in the [diagnostics guide](../skills/meter/references/diagnostics.md). Check a delayed country, the separate connection prompt and a later change of access. Only a verified group type and its display countries may appear before connection. Confirm that private markers in error details, group identifiers and paths stay out of answers, client logs and packages. Keep server-side usage attribution separate from client evidence.", "",
         "With 150 unique IDs in one city, expect 2 units for validation and 1 for calculation. On refusal after validation, report 2 from `unitsSpent` and stop. On success, count `verificationUnits` once. Check both windows again. Test exhausted and disabled quotas separately.", "",
-        "Check a synthetic segment preview offline. A saved city `reach1` of 120.5 remains 120.5 in the report and gives 121 people in the confirmation. Check Meta account strings of 5–20 digits with optional `act_`. Never execute a delivery for review.", "",
-        "Use synthetic campaigns to check date and audience sensitivity with unchanged IDs, OTS and reach model. For `precondition_failed` check each issue and its recovery action. A stale version or missing lock must prevent changes. Check that `lock_held` on an edit with a missing or stale token never prompts a takeover. After an uncertain acquisition verify access and the saved state, then use the original session alone to renew or release the lock. Never replay a send.", "",
+        "For Universe, test OTS 1, OTS 2 and omitted `otsVersion`. Both `dateFrom` and `dateTo` are mandatory. Use UTC calendar months and carry overflow to the next month (2026-03-31 gives 2025-03-03). The two-day delay applies to campaign calculations. Use synthetic cases at 90 and 91 calendar days inclusive, at the 13-month start boundary and one day earlier. Reject missing dates and out-of-range periods even for a work team with wider access. Never drop dates to recover missing panel data. If the dated reviewer example has aged out, refresh the canonical dates and rebuild before replay.", "",
+        "Use synthetic fixtures for an agency member without paid access, a paid country missing from the team, an unpaid team country and removal by a METER administrator. After removal the old connection must immediately stop yielding data. Check that no tool offers team changes or delivers mobile-device audiences.", "",
+        "Use synthetic campaigns to check date and audience sensitivity with unchanged IDs, OTS and reach model. For `precondition_failed` check each issue and its recovery action. A stale version or missing lock must prevent changes. Check that `lock_held` on an edit with a missing or stale token never prompts a takeover. After an uncertain acquisition verify access and the saved state, then use the original session alone to renew or release the lock.", "",
         "## Demo and reviewer notes", "",
         "Record the submitted version in ChatGPT Developer Mode using reviewer-authorized data. Show the prompts, tool names, safe outcomes, source warnings and assumptions. Exclude private fields and sign-in screens. Use a reviewer-accessible video URL and verify playback without the owner's session. Check older recordings for version and behavior changes.", "",
         "## Release gate", "",

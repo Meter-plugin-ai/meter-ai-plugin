@@ -159,51 +159,43 @@ class DiagnosticTests(unittest.TestCase):
             self.assertEqual(unknown["kind"], "limits_unverified")
             self.assertNotIn("limits", unknown["safe_evidence"])
 
-    def test_segment_preview_uses_positive_integer_people_and_never_replays_a_delivery(self):
-        tool = "meter_planning_leg_segments"
-        for size in (121, 0, 120.5, None):
-            value = planning_error(tool, code="confirmation_required")
-            value["observation"]["response"]["structuredContent"]["confirmation"] = {
-                "confirmationToken": "PRIVATE",
-                "preview": {"recipient": {"metaAdAccountId": "PRIVATE"}, "segment": {"size": size, "sizeUnit": "people"}}}
-            result = kind(value)
-            self.assertNotIn("PRIVATE", json.dumps(result))
-            if size == 121:
-                self.assertEqual(result["safe_evidence"]["segment_size_people"], 121)
-                self.assertEqual(result["kind"], "confirmation_required")
-            else:
-                self.assertEqual(result["kind"], "segment_size_unknown")
-        for matches, expected in ((True, "segment_export_started"), (False, "segment_delivery_mismatch"),
-                                  (None, "segment_delivery_unknown")):
-            data = {"email": "PRIVATE", "delivery": {"matchesConfirmation": matches, "mismatches": ["PRIVATE"]}}
-            result = kind(fixture({"ok": True, "operation": tool, "data": data}, tool=tool))
-            self.assertEqual(result["kind"], expected)
-            self.assertFalse(result["repeat_identical"])
-            self.assertIn("without_resend", result["next_action"])
-            self.assertNotIn("PRIVATE", json.dumps(result))
+    def test_work_profile_does_not_expose_excluded_team_rights_or_expand_paid_countries(self):
+        excluded = ["segments", "segments_email", "full_history", "year_period", "PRIVATE"]
+        data = {**READY["data"], "planning": {"status": "ready", "group": "work"},
+                "team": {"status": "active", "countries": ["UZ", "QA"], "features": excluded},
+                "features": ["long_period", *excluded]}
+        result = kind(fixture({**READY, "data": data}))
+        self.assertEqual(result["safe_evidence"]["countries"], ["UZ"])
+        self.assertEqual(result["safe_evidence"]["features"], ["long_period"])
+        self.assertIn("paid countries", result["message"])
+        denial = kind(planning_error("meter_planning_campaign_update", code="feature_not_enabled",
+                                     features=excluded, issues=[{"code": "feature_not_enabled", "feature": f}
+                                                                for f in excluded]))
+        for name in [*excluded, "QA"]:
+            self.assertNotIn(name, json.dumps([result, denial]))
+        with self.assertRaises(diagnostics.DiagnosticError):
+            kind(fixture({"ok": True, "data": {}}, tool="meter_planning_leg_segments"))
 
     def test_access_changed_during_a_write_preserves_spend_and_blocks_replay(self):
         temporary = kind(planning_error("meter_planning_me", code="planning_unavailable", retryAfterSeconds=90))
         self.assertEqual(temporary["safe_evidence"]["retry_after_seconds"], 90)
         for code in ("access_changed", "planning_unavailable"):
-            for action, tool in (("reconcile_state_before_any_retry", "meter_planning_leg_put"),
-                                 ("check_segment_delivery_before_any_resend", "meter_planning_leg_segments")):
+            for tool in ("meter_planning_leg_put", "meter_planning_campaign_calculate"):
                 result = kind(planning_error(tool, code=code, outcome="unknown", unitsSpent=2, retryable=True, retryAfterSeconds=90))
-                self.assertEqual(result["next_action"], action)
+                self.assertEqual(result["next_action"], "reconcile_state_before_any_retry")
                 self.assertEqual(result["calculation"], "unknown")
                 self.assertEqual(result["safe_evidence"]["units_spent"], 2)
                 self.assertNotIn("retry_after_seconds", result["safe_evidence"])
                 self.assertIn("Do not repeat", result["message"])
                 self.assertFalse(result["repeat_identical"])
 
-    def test_disconnected_write_and_send_do_not_invite_an_automatic_retry(self):
+    def test_disconnected_writes_do_not_invite_an_automatic_retry(self):
         for http in (0, 408, 502, 504):
-            for tool, action in (("meter_planning_leg_put", "reconcile_state_before_any_retry"),
-                                 ("meter_planning_leg_segments", "check_segment_delivery_before_any_resend")):
+            for tool in ("meter_planning_leg_put", "meter_planning_leg_conversion"):
                 value = fixture({}, tool=tool, layer="mcp_transport")
                 value["observation"].update(http_status=http, target="mcp_endpoint")
                 result = kind(value)
-                self.assertEqual((result["calculation"], result["next_action"]), ("unknown", action))
+                self.assertEqual((result["calculation"], result["next_action"]), ("unknown", "reconcile_state_before_any_retry"))
                 self.assertFalse(result["repeat_identical"])
 
     def test_subscription_http200_is_not_an_api_probe(self):
@@ -211,6 +203,8 @@ class DiagnosticTests(unittest.TestCase):
                          "path": "/subscription", "data": {"connected": True, "subscription": "required"}})
         result = kind(value)
         self.assertEqual(result["kind"], "subscription_required")
+        self.assertIn("paid Wallet subscription", result["message"])
+        self.assertIn("agency", result["message"])
         self.assertEqual(result["api_probe"], "not_established")
         self.assertNotIn("reconnect", result["next_action"])
 
@@ -265,9 +259,9 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_universe_distinguishes_missing_dates_from_an_unavailable_measurement(self):
         cases = [
-            ("period_required", "provide_campaign_dates", "failed"),
-            ("period_invalid", "correct_campaign_dates", "failed"),
-            ("no_panel_data", "report_panel_data_unavailable", "unavailable"),
+            ("period_required", "provide_both_dates", "failed"),
+            ("period_invalid", "correct_period_dates", "failed"),
+            ("no_panel_data", "choose_period_with_panel_data", "unavailable"),
         ]
         for code, action, outcome in cases:
             with self.subTest(code=code):
@@ -275,6 +269,9 @@ class DiagnosticTests(unittest.TestCase):
                                              code=code, outcome="failed", detail="PRIVATE"))
                 self.assertEqual(result["safe_evidence"].get("code"), code)
                 self.assertEqual((result["next_action"], result["calculation"]), (action, outcome))
+                if code != "no_panel_data":
+                    for term in ("dateFrom", "dateTo", "90 calendar days", "13 months"):
+                        self.assertIn(term, result["message"])
                 self.assertFalse(result["repeat_identical"])
                 self.assertNotIn("PRIVATE", json.dumps(result))
 
@@ -284,11 +281,10 @@ class DiagnosticTests(unittest.TestCase):
             ("campaign_calculate", "no_legs", "campaign_composition_invalid", "add_city_roster_before_calculation"),
             ("leg_calculate", "leg_empty", "campaign_composition_invalid", "add_city_roster_before_calculation"),
             ("leg_boost", "too_many_surfaces", "campaign_composition_invalid", "reduce_city_roster_to_200"),
-            ("leg_segments", "leg_not_calculated", "leg_not_calculated", "calculate_city_first"),
+            ("leg_conversion", "leg_not_calculated", "leg_not_calculated", "calculate_city_first"),
             ("leg_conversion", "conversion_window_closed", "conversion_window_closed", "wait_until_available_on"),
             ("leg_update", "ots_version_unavailable", "method_setting_unavailable", "choose_setting_from_city_catalog"),
             ("leg_update", "reach_model_unavailable", "method_setting_unavailable", "choose_setting_from_city_catalog"),
-            ("leg_segments", "segment_size_unknown", "segment_size_unknown", "verify_saved_city_before_confirmation"),
             ("lock_acquire", "lock_not_held", "lock_not_held", "reread_and_acquire_normally_if_needed"),
         ]
         for method, code, expected, action in cases:
@@ -308,7 +304,7 @@ class DiagnosticTests(unittest.TestCase):
         errors = [
             {"code": "date_range_invalid", "reason": "date_to_too_recent", "latestDateTo": "2026-12-14"},
             {"code": "feature_not_enabled", "feature": "long_period", "reason": "period_too_long", "days": 76},
-            {"code": "feature_not_enabled", "feature": "full_history", "reason": "date_from_too_old",
+            {"code": "date_range_invalid", "reason": "date_from_too_old",
              "earliestDateFrom": "2025-11-16", "path": "PRIVATE"},
             {"code": "leg_not_calculated", "city": "PRIVATE"},
             {"code": "conversion_window_closed", "availableOn": "2026-12-24", "editToken": "PRIVATE"},
@@ -321,7 +317,8 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual([i["code"] for i in evidence["issues"]], [i["code"] for i in errors])
         self.assertEqual(evidence["issues"][0]["reason"], "date_to_too_recent")
         self.assertEqual(evidence["issues"][-1]["next_action"], "wait_until_available_on")
-        self.assertEqual(evidence["features"], ["full_history", "long_period"])
+        self.assertEqual(evidence["features"], ["long_period"])
+        self.assertIn("includes long_period by default", result["message"])
         self.assertEqual(evidence["earliest_date_from"], "2025-11-16")
         self.assertEqual(evidence["latest_date_to"], "2026-12-14")
         self.assertEqual(evidence["available_on"], "2026-12-24")
@@ -329,7 +326,7 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_feature_only_preflight_and_malformed_or_unrelated_issues(self):
         for outer in ("precondition_failed", "feature_not_enabled"):
-            for feature in ("long_period", "year_period", "full_history", "ots_switch", "segments_email"):
+            for feature in ("long_period", "ots_model_switch", "ots_switch", "generate", "conversion"):
                 result = kind(planning_error("meter_planning_campaign_calculate", code=outer, issues=[
                     {"code": "feature_not_enabled", "feature": feature},
                     {"code": "feature_not_enabled", "feature": ["PRIVATE"], "reason": "PRIVATE"},
@@ -353,12 +350,10 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(unknown["kind"], "outcome_unknown")
         self.assertNotIn("issues", unknown["safe_evidence"])
 
-    def test_unknown_outcome_of_a_change_or_segment_requires_reconciliation(self):
+    def test_unknown_outcome_of_a_change_requires_reconciliation(self):
         result = kind(planning_error("meter_planning_campaign_create", kind="timeout", outcome="unknown", retryable=False))
         self.assertEqual(result["kind"], "outcome_unknown")
         self.assertEqual(result["next_action"], "reconcile_state_before_any_retry")
-        result = kind(planning_error("meter_planning_leg_segments", kind="problem", status=504, code="segment_timeout", outcome="unknown"))
-        self.assertEqual(result["next_action"], "check_segment_delivery_before_any_resend")
         self.assertFalse(result["repeat_identical"])
         # A timeout of a read stays an ordinary timeout.
         self.assertEqual(kind(planning_error("meter_planning_facets", kind="timeout", outcome="failed"))["kind"], "timeout")
@@ -427,10 +422,7 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(other["next_action"], "reconcile_state_before_any_retry")
         self.assertNotIn("PRIVATE", json.dumps(other))
 
-    def test_segment_delivery_and_feature_lists(self):
-        result = kind(planning_error("meter_planning_leg_segments", code="segment_delivery_unknown", retryable=False))
-        self.assertEqual((result["kind"], result["calculation"]), ("segment_delivery_unknown", "unknown"))
-        self.assertEqual(result["next_action"], "check_delivery_with_recipient_without_resend")
+    def test_listing_retries_and_feature_lists(self):
         for code, action in (("checks_timeout", "retry_later_once"), ("list_incomplete", "retry_listing_later_without_partial_answer")):
             result = kind(planning_error("meter_planning_campaigns_list", code=code, retryable=True))
             self.assertEqual((result["kind"], result["next_action"]), (code, action))

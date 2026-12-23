@@ -16,11 +16,11 @@ Different component versions alone do not establish incompatibility. Do not clai
 
 ## Check readiness before using data
 
-OAuth identifies the user. After payment and activation, Planning registers the recipient, creates or reuses a personal group and assigns the subscription country. A work team keeps its members, countries and permissions. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in, trial access, a reviewer role and status calls alone do not register or connect anyone. Never ask for a key, team name, password, invitation or repeat payment.
+OAuth identifies the user. Every user, including every agency member, needs an active paid Wallet subscription for the plugin. After payment and activation Planning creates or reuses a personal group with the paid countries, or keeps the existing work team. Work access is limited to the intersection of the recipient's paid countries and the team's countries. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin). Users can connect, rotate and disconnect their own access. Only METER administrators manage teams. Removal ends plugin access immediately. Stop using cached data and check status again. Sign-in, trial access and reviewer roles grant no data access. Never ask for a key, team name, password, invitation or repeat payment.
 
 Use the intended connection's `meter_status` with no arguments. It costs zero units. An HTTP 200, `ok=true`, a cached catalog or a successful OAuth login alone cannot establish data readiness. All paths below are relative to `data`.
 
-1. When `subscription=required`, explain that METER is unavailable to this account. Suggest the account administrator. This can be a local response with `path=/subscription` and `connected=true`. Stop here.
+1. When `subscription=required`, explain that the account needs active paid plugin access even for agency users. Suggest checking existing access with the administrator. This can be a local response with `path=/subscription` and `connected=true`. Stop here.
 2. With `ready=false`, give the safe reason and next action below. During setup, `countries=[]` and `features=[]`. For a connection prompt only, `planning.countries` lists verified countries to show. Never use them in a data call. Recheck status and rediscover tools after the user connects.
 3. Data requires `ready=true`, `mcp.status=connected`, `mcp.access=active`, `planning.status=ready`, `team.status=active`, a known `planning.group`, a nonempty effective `countries` list and a `features` list. Check the requested country, feature and current tool separately. Use only this filtered personal profile. Missing, contradictory or unknown status information cannot establish access.
 4. Before saving, explain what `planning.group` means. For `personal`, only the recipient sees campaigns and spends API units in the personal group. For `work`, work team members see campaigns in Planning and share API units. The plugin checks ownership or explicitly granted campaign rights in either case.
@@ -35,15 +35,15 @@ Use the user's language. Map `planning.reason` and matching tool error codes to 
 | `profile_pending` | Payment is confirmed. Planning is registering the recipient. Wait without paying again. |
 | `country_pending` | METER is checking the subscription country. Check status later. No country is available yet. |
 | `profile_ready` | The personal group is set up. Show verified `planning.countries` for `personal` only. Guide the user to the plugin page in METER Planning (`connect`). |
-| `connection_required` | Guide the user to the plugin page in METER Planning. With `work`, show only the work team's verified setup countries. Leave team permissions alone. |
+| `connection_required` | Guide the user to the plugin page in METER Planning. With `work`, show only verified paid setup countries also available to the team. Leave team permissions alone. |
 | `account_unavailable` | Ask METER support to check the account or unavailable work team country. Give only the public request ID if available (`contact_support`). |
 | `access_changed` | Hide previously returned data. Discard edit and confirmation tokens, check the connection and verify current permissions before continuing (`check_connection`). This includes a 401 or 403 from the personal Planning `/me` check. Only a client authentication failure at the MCP endpoint calls for OAuth sign-in. |
 | `quota_exceeded` | The group used its API allowance. Give the local date, time and offset from `retryAt` or the observed time plus `retryAfterSeconds` (the normalized Retry-After). If neither is available, give no guessed time. Wait without looping. |
-| `quota_disabled` | API calls are disabled for the group. Contact the administrator. No retries or key changes. |
+| `quota_disabled` | API calls are disabled for the group. Contact a METER administrator. No retries or key changes. |
 | `planning_unavailable` | Planning is temporarily unavailable. Check status later (`retry_later`). If a change could have reached Planning, verify its outcome and do not repeat it. |
-| `subscription_required` | Explain that METER is unavailable to the signed-in account and suggest the administrator, as for the local response above. |
+| `subscription_required` | Explain the paid access requirement and check existing access with the administrator, as for the local response above. |
 
-If a change or send has `outcome=unknown` or `code=outcome_unknown`, say “The action may have completed. Do not repeat it.” This takes priority over retry hints. Reconcile only after checking access. For a segment, check delivery with the recipient. For an unknown creation, check the authorized campaign list. For an uncertain lock acquisition follow [edit session recovery](api-routing.md#consent-versions-and-locks). Do not disclose stale campaign data.
+If a change has `outcome=unknown` or `code=outcome_unknown`, say “The action may have completed. Do not repeat it.” This takes priority over retry hints. Reconcile only after checking access. For an unknown creation, check the authorized campaign list. For an uncertain lock acquisition follow [edit session recovery](api-routing.md#consent-versions-and-locks). Do not disclose stale campaign data.
 
 ## Interpret the actual layer
 
@@ -56,15 +56,15 @@ For `precondition_failed` or `feature_not_enabled`, inspect **every** entry in `
 | MCP endpoint HTTP 401 / client authentication required | Reconnect the intended connection with the client's sign-in flow. Never ask for tokens, passwords or API keys. |
 | `team_inactive` or an unexplained connection error (`invalid_api_key`, `key_not_linked`, `api_access_disabled`, `account_disabled`, `no_team`, `multiple_teams`) | Stop. Ask METER support to check this connection. Keep sign-in intact. |
 | `access_denied`, `country_forbidden`, `country_unavailable`, `city_forbidden`, `city_unavailable` | The country or city is outside this connection's access. Use only IDs from `meter_planning_countries`/`meter_planning_cities`; never switch country or identity to bypass it. |
-| `method_disabled`, `feature_unavailable`, `feature_not_enabled` | Explain the unavailable `feature` or `features`. For `long_period` or `year_period` suggest a shorter period. For `full_history` respect `earliestDateFrom`. Do not retry, emulate a method or expand access. |
+| `method_disabled`, `feature_unavailable`, `feature_not_enabled` | Explain the unavailable supported feature. Paid plugin access includes `long_period` by default. If missing for a period over 32 days, check the key's current `meter_planning_me` permissions with support, or offer a shorter period. Never seek a separate MCP grant or use a team entitlement to bypass the limits. |
 | `invalid_body`, `invalid_input`, `audience_invalid` and other argument codes | Check the current input schema and correct the same request. |
-| `date_range_invalid` | Check both dates (`dates_required`), their order (`date_to_before_date_from`) and the [historical period](methodology.md). For `date_to_too_recent` use `latestDateTo` as the latest end date. For `period_too_long` suggest a shorter period. |
+| `date_range_invalid` | Check both dates (`dates_required`), their order (`date_to_before_date_from`) and the [period rules](methodology.md#periods). For `date_from_too_old` respect `earliestDateFrom` and the 13-month history limit. For `date_to_too_recent` use `latestDateTo`. For `period_too_long` offer at most 90 calendar days inclusive. |
 | `ots_version_unavailable`, `reach_model_unavailable`, `city_catalog_required`, `ots_filter_unsupported` | Check the city's catalog. Offer a supported setting and obtain consent before changing the method. |
-| `period_required`, `period_invalid` | Check the campaign dates or ask for them. Supply both `dateFrom` and `dateTo` in YYYY-MM-DD format, in chronological order. Keep the requested OTS model and audience. |
-| `no_panel_data` | Report the audience as unavailable. If the request included dates, suggest a different period and ask before changing it. An undated OTS 1.0 preview already covers all available days, so explain that the city has no panel data. Never substitute zero. |
+| `period_required`, `period_invalid` | Ask for missing dates. Send both `dateFrom` and `dateTo` in YYYY-MM-DD order, including for Universe with OTS 1, OTS 2 or no explicit `otsVersion`. Keep the requested model and audience. |
+| `no_panel_data` | Report the audience as unavailable for this period. Ask before changing dates. Never omit dates or substitute zero. |
 | `no_legs`, `leg_empty` | Add a city with a roster or populate the empty roster before calculation. |
 | `surfaces_forbidden`, `unknown_surfaces`, `too_many_surfaces` | Resolve unavailable IDs or agree on a roster of at most 200 surfaces per city. Never silently trim or split a Reach calculation. |
-| `leg_not_calculated`, `segment_size_unknown` | Check the saved city. A conversion or segment needs a current calculation. Obtain authorization before calculating. A segment also needs a positive whole-person preview size. |
+| `leg_not_calculated` | Check the saved city. Conversion needs a current calculation. Obtain authorization before calculating. |
 | `conversion_window_closed` | Wait until `availableOn` before requesting conversion. If absent, check the saved end date and the 14-day delay. |
 | `stale_write` / `version_required` | The campaign changed or the version was missing. Re-read it, show the user what changed and ask before retrying with the new version. |
 | `lock_held` | A missing or stale `editToken` can block a protected write, renewal or release even on your own lock. The reply cannot identify the holder. Check this session's token and re-read the campaign and version. If unsure, wait for release or expiry. Never take over your own lock. |
@@ -72,9 +72,6 @@ For `precondition_failed` or `feature_not_enabled`, inspect **every** entry in `
 | `lock_state_uncertain`, `campaign_store_unavailable` | Campaign changes are suspended; retry later without writing. |
 | `confirmation_required` | Explain the effects in `confirmation.preview` and call again with the same arguments and `confirmationToken` only after explicit approval. For `confirmation_invalid` or `confirmation_mismatch` obtain a new preview and approval. |
 | `outcome_unknown` or `outcome: "unknown"` | Never retry automatically. On `meter_planning_lock_acquire` check access and read back the campaign. Only that session may use `error.editToken` in memory to renew without takeover or release that campaign's lock. Without it, wait for release or expiry. |
-| `segment_delivery_unknown` | Delivery of a segment export is uncertain. Ask the user to check with the recipient; never resend automatically. A later confirmation listing `unresolvedExports` (`preview.previousExports`) needs a new explicit decision. |
-| `meta_ad_account_invalid` | Confirm the exact Meta account with the user. The ID must be a string of 5–20 digits with optional `act_`. Do not guess missing digits. |
-| Segment preview or delivery mismatch | Follow [segment confirmation](api-routing.md#audience-segment-confirmation). Check the whole-person preview size. A successful reply with `delivery.matchesConfirmation=false` still needs a delivery check with the recipient. Never send again to check status. |
 | `checks_timeout`, `list_incomplete` | Temporary server states (`retryable: true`): retry once later; do not present a partial campaign list as complete. |
 | `result_too_large` | Use paginated `meter_planning_surfaces_query` instead of repeating the same paid call; `unitsSpent` reports what the failed call cost. |
 | `calculation_timeout`, `gateway_timeout`, `upstream_unavailable` | Read the campaign first: a result may already be saved. Do not repeat an unchanged calculation automatically. |
@@ -119,6 +116,6 @@ Connection states are `ready`, `loading`, `missing`, `auth_required`, `unknown`;
 
 Output includes a diagnosis `kind`, safe `next_action`, calculation state, selected evidence and a locally composed `message` for Planning access decisions. `connection_countries` is for setup only. Only a ready profile returns effective `countries` and filtered features. Use the observation time with the user's local offset for `retry_at_local`. The helper reports only the outer MCP request UUID. Successful changes require read-back. The helper never authenticates, changes a connection or retries a call.
 
-For `meter_planning_limits`, `safe_evidence.limits` includes both API windows, custom limits and enforcement. A missing window leaves the allowance unverified. A shared quota label cannot determine campaign visibility. For segment previews the helper reports only the confirmed size field in people and excludes recipients and tokens.
+For `meter_planning_limits`, `safe_evidence.limits` includes both API windows, custom limits and enforcement. A missing window leaves the allowance unverified. A shared quota label cannot determine campaign visibility.
 
 For preflight failures `safe_evidence.code` keeps the outer code. `kind` and `next_action` describe the first recognized issue. `safe_evidence.issues` lists each distinct recognized blocker and its action in server order. Check all of them. The helper keeps only known reason and feature names and validated date bounds (`earliest_date_from`, `latest_date_to`, `available_on`).

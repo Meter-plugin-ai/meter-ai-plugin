@@ -69,10 +69,10 @@ manifest["extensions"] = {"com.openai": {"review": {"test_cases": {
 }}}}
 manifest["extensions"]["com.openai"]["review"].update({
     "commerce": False,
-    "commerce_description": "Analytical research for existing METER accounts only. Campaigns use the signed-in user's personal group or work team. Segment delivery to a named recipient needs explicit confirmation. Existing entitlements are enforced. The plugin cannot serve ads, book placements, sell subscriptions or API units, promote upgrades, take payments or start checkout.",
+    "commerce_description": "Analytical research for existing METER accounts. Each user, including agency members, needs an active paid Wallet subscription for the plugin. Existing entitlements are enforced. The plugin cannot serve ads, book placements, sell subscriptions or API units, promote upgrades, take payments or start checkout.",
 })
 manifest["extensions"]["com.openai"]["publication"] = {
-    "release_notes": f"{source_manifest['version']} uses a personal Planning connection. Personal group campaigns and API units are private. Work team members can see saved campaigns in Planning and share API units. The plugin checks campaign permissions separately. Includes connection guidance, historical city OTS/LTS/Reach, edit locks and confirmed segment exports. The previous v4 tools, forecasts and broadcast calculations are retired."
+    "release_notes": f"{source_manifest['version']} uses a personal Planning connection. Every user, including agency members, needs an active paid Wallet subscription for the plugin. Personal group campaigns and API units are private. Work team members can see saved campaigns in Planning and share API units. Only paid countries also available to the team can be used. The plugin checks campaign permissions separately. Universe requires both dates for every model. Use up to 90 calendar days inclusive starting within 13 months. The previous v4 tools, forecasts and broadcast calculations are retired."
 }
 # Only include publisher-approved optional fields when supplied in the source.
 if "license" in source_manifest:

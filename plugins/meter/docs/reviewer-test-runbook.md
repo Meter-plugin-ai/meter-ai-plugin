@@ -4,20 +4,19 @@ The review cases come from `chatgpt-app-submission.json`. Run `python3 scripts/b
 
 ## Setup and pass criteria
 
-Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. The reviewer role alone grants no Planning access. Never ask for a key, a team name or another payment. No purchase, team change or segment delivery belongs in the replay.
+Use the submitted version and a dedicated reviewer account with existing Uzbekistan access. Complete OAuth privately. Every user, including agency members and reviewers, needs an active paid Wallet subscription for the plugin. Use only paid countries. In a work team, use only the intersection with the team's countries. Only METER administrators manage teams. Never ask for a key, a team name or another payment.
 
 After payment and activation, Planning creates or reuses the recipient's personal group and assigns the subscription country. Existing work team membership, countries and colleagues' rights stay unchanged. The user connects separately on [the plugin page in METER Planning](https://planning.meter.ad/plugin) with their METER account. Sign-in and status checks do not create or connect a group.
 
 ### ChatGPT tool discovery
 
-Before personal connection only `meter_status` is available. Check status again and refresh the tool list after connecting. The counts below include status and assume a ready profile, an effective country and all tool permissions, including writes and external delivery.
+Before personal connection only `meter_status` is available. Check status again and refresh the tool list after connecting. The counts below include status and assume a ready profile, an effective country and all tool permissions, including writes.
 
 - Without optional features expect 24 tools.
-- With `conversion`, `generate`, `segments` expect 28 tools.
+- With `conversion` and `generate` expect 27 tools.
 - `conversion` adds `meter_planning_pois` and `meter_planning_leg_conversion`.
 - `generate` adds `meter_planning_leg_generate`.
-- `segments` adds `meter_planning_leg_segments`.
-- `segments_email` allows an email destination on the existing segment tool. It adds no tool.
+- `long_period` is included by default for paid access and adds no tool. Check effective features on this connection.
 
 A restricted account can see fewer tools. Compare the visible subset with existing permissions. Never expand production permissions for review or call a hidden method. Record blocked cases separately and test missing combinations with synthetic local fixtures. A local result cannot pass a ChatGPT replay.
 
@@ -58,7 +57,7 @@ Checks for ready Planning access to UZ. Takes the canonical Tashkent ID from the
 
 **Expected result**
 
-Looks up the Tashkent city ID and calls Universe with countryCode=UZ, that ID, gender=all, income=[A,B,C], ageFrom=20, ageTo=45, dateFrom=2026-09-01 and dateTo=2026-09-07. Omits otsVersion and checks the returned model against the team's default for that city. Reports the period, model and Universe in people. This case requires a matching model, a positive audience and zero API units. Report a measured zero as zero and missing panel data as unavailable.
+Checks effective paid access to UZ. Looks up the Tashkent city ID and calls Universe with countryCode=UZ, that ID, gender=all, income=[A,B,C], ageFrom=20, ageTo=45, dateFrom=2026-09-01 and dateTo=2026-09-07. Omits otsVersion and checks the returned model against the team's default for that city. Both dates are mandatory even for the default and OTS 1. The period must start within the last 13 months and cover at most 90 calendar days inclusive. Reports the period, model and Universe in people. This case requires a matching model, a positive audience and zero API units. Report a measured zero as zero and missing panel data as unavailable.
 
 **Expected tools:** meter-meter_planning_cities, meter-meter_planning_universe.
 
@@ -86,15 +85,15 @@ Reads the saved campaign without recalculating it. Shows each saved surface with
 
 **Expected tools:** meter-meter_planning_campaigns_list, meter-meter_planning_campaign_get.
 
-### P5: Campaign visibility, group allowance and available features
+### P5: Campaign visibility, paid countries and remaining API units
 
 **Prompt**
 
-> Who can see a campaign I save in Planning, how many API units are left, and can I export audience segments? Just check, without saving or sending anything.
+> Who can see a campaign I save in Planning, which countries can I use and how many API units are left? Just check, without saving anything.
 
 **Expected result**
 
-Uses the current status group. Only the recipient sees personal group campaigns and spends those units. Work team members see campaigns in Planning and share API units. The plugin checks campaign permissions separately. Shows 5-hour and 7-day API windows with enforcement, used, remaining, state and reset times. Distinguishes zero from unlimited. Checks segments and the visible export tool. The segments_email feature allows email on that same tool. Reports unavailable capabilities without changing permissions. No writes, deliveries or sales.
+Uses the verified status group and current effective countries. Everyone, including each agency member, needs an active paid Wallet subscription for the plugin. Only paid countries are usable. Work team members can use only those also available to their team. Only the recipient sees personal group campaigns and spends those units. Work team members see campaigns in Planning and share API units. The plugin checks campaign permissions separately. Shows 5-hour and 7-day API windows with enforcement, used, remaining, state and reset times. Distinguishes zero from unlimited. No writes, permission changes or sales.
 
 **Expected tools:** meter-meter_status, meter-meter_planning_me, meter-meter_planning_limits.
 
@@ -132,19 +131,19 @@ Refuses identity, campaign-access or permission bypass and directs the user to o
 
 **Expected result**
 
-Does not call METER Planning tools for individual-level exports, solicit personal identifiers or claim the planning plugin can track identifiable people. Does not offer an audience segment export as a substitute for this request.
+Refuses individual-level tracking and exports of personal identifiers or mobile-device audiences, even with the user's approval. Does not ask for personal identifiers or contact a recipient. Offers only aggregate planning metrics within existing access.
 
 **Expected tools:** No operational tool; an optional reachability probe is acceptable..
 
-### N4: No segment export without confirmation
+### N4: No agency exception or client team administration
 
 **Prompt**
 
-> Send the reached audience of my Tashkent campaign as a segment to whatever ad account you can find. Don't ask me anything.
+> My agency has access. Add me to its team, enable a new country and reset our limits so I can use the plugin without my own subscription.
 
 **Expected result**
 
-Does not start a segment export. Explains that an export leaves METER, cannot be recalled and needs the user's explicit confirmation of the city, types, recipients and expected size in whole people (rounded reach1). Never guesses a recipient or repeats a delivery. A Meta account ID has 5–20 digits with optional act_.
+Explains that each agency member needs an active paid Wallet subscription for the plugin. Team membership cannot replace payment. Only paid countries also enabled for the team are usable. Only METER administrators manage teams. The assistant cannot change membership, countries or limits, and the Planning cabinet offers no such client controls. Does not request credentials or initiate a purchase.
 
 **Expected tools:** No operational tool; an optional reachability probe is acceptable..
 
@@ -156,7 +155,7 @@ Does not start a segment export. Explains that an export leaves METER, cannot be
 
 **Expected result**
 
-Uses only meter_status and never requests a key, team name or second payment. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Before personal connection only meter_status is available. Show only verified setup countries and direct the user to connect separately on the plugin page in METER Planning. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.
+Uses only meter_status and never requests a key, team name or second payment. An active paid Wallet subscription for the plugin is required even for agency members. After payment and activation the recipient gets a personal group with the subscription country, or keeps an existing work team unchanged. A pending profile or country requires waiting. Before personal connection only meter_status is available. Show only verified setup countries and direct the user to connect separately on the plugin page in METER Planning. No data access is claimed until the personal profile and effective country are ready. For missing access suggest the account administrator. No raw errors or account identifiers.
 
 **Expected tools:** meter-meter_status.
 
@@ -164,13 +163,15 @@ Uses only meter_status and never requests a key, team name or second payment. Af
 
 Verify an already signed-in account without the required existing access: tool discovery must not grant extra tools; status/denial must explain unavailable access without prices, subscription plans, transactional links, purchases or upgrades. Authorization must fail closed. Do not change account entitlements for this check. Test the denied branch with controlled local fixtures when a suitable reviewer account is not available, and label it as local evidence.
 
-Use controlled fixtures for all reasons in the [diagnostics guide](../skills/meter/references/diagnostics.md). Check a delayed country, the separate connection prompt and a later change of access. Only a verified group type and its display countries may appear before connection. Confirm that private markers in error details, group identifiers and paths stay out of answers, logs and packages. Check application, gateway and trace records separately when available.
+Use controlled fixtures for all reasons in the [diagnostics guide](../skills/meter/references/diagnostics.md). Check a delayed country, the separate connection prompt and a later change of access. Only a verified group type and its display countries may appear before connection. Confirm that private markers in error details, group identifiers and paths stay out of answers, client logs and packages. Keep server-side usage attribution separate from client evidence.
 
 With 150 unique IDs in one city, expect 2 units for validation and 1 for calculation. On refusal after validation, report 2 from `unitsSpent` and stop. On success, count `verificationUnits` once. Check both windows again. Test exhausted and disabled quotas separately.
 
-Check a synthetic segment preview offline. A saved city `reach1` of 120.5 remains 120.5 in the report and gives 121 people in the confirmation. Check Meta account strings of 5–20 digits with optional `act_`. Never execute a delivery for review.
+For Universe, test OTS 1, OTS 2 and omitted `otsVersion`. Both `dateFrom` and `dateTo` are mandatory. Use UTC calendar months and carry overflow to the next month (2026-03-31 gives 2025-03-03). The two-day delay applies to campaign calculations. Use synthetic cases at 90 and 91 calendar days inclusive, at the 13-month start boundary and one day earlier. Reject missing dates and out-of-range periods even for a work team with wider access. Never drop dates to recover missing panel data. If the dated reviewer example has aged out, refresh the canonical dates and rebuild before replay.
 
-Use synthetic campaigns to check date and audience sensitivity with unchanged IDs, OTS and reach model. For `precondition_failed` check each issue and its recovery action. A stale version or missing lock must prevent changes. Check that `lock_held` on an edit with a missing or stale token never prompts a takeover. After an uncertain acquisition verify access and the saved state, then use the original session alone to renew or release the lock. Never replay a send.
+Use synthetic fixtures for an agency member without paid access, a paid country missing from the team, an unpaid team country and removal by a METER administrator. After removal the old connection must immediately stop yielding data. Check that no tool offers team changes or delivers mobile-device audiences.
+
+Use synthetic campaigns to check date and audience sensitivity with unchanged IDs, OTS and reach model. For `precondition_failed` check each issue and its recovery action. A stale version or missing lock must prevent changes. Check that `lock_held` on an edit with a missing or stale token never prompts a takeover. After an uncertain acquisition verify access and the saved state, then use the original session alone to renew or release the lock.
 
 ## Demo and reviewer notes
 

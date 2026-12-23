@@ -12,7 +12,9 @@ Use an existing METER account. Installation and OAuth sign-in grant no additiona
 
 ## Connect Planning
 
-After payment and activation, Planning registers the recipient and creates or reuses a personal group with the subscription country. A renewal keeps the same group and saved campaigns. If you already belong to a work team, you stay there. Your subscription does not change your colleagues' permissions. If your team lacks the country, contact METER support.
+Every user, including each agency member, needs an active paid Wallet subscription for the plugin. After payment and activation, Planning creates or reuses your personal group with the subscription country. Renewing keeps your group and saved campaigns. Personal access covers your paid countries. If you already belong to a work team, you stay there and can use only your paid countries that the team also has. Contact METER support if a paid country is missing.
+
+Only METER administrators manage teams. Team membership, countries and limits cannot be changed through the plugin or the Planning cabinet. You can connect, rotate or disconnect your own access. Removal from a team stops access through that connection immediately.
 
 Sign in to [the plugin page in METER Planning](https://planning.meter.ad/plugin) with your METER account and select **Connect**. You never need to paste a key, name a team or pay again to connect. Ask “Check my Planning status and available countries.” While a profile or country is being checked, wait for confirmation. A country shown during setup becomes usable only after Planning verifies your personal connection and lists it as available.
 
@@ -47,7 +49,7 @@ Use the plugin's released ZIP with Cowork's plugin upload flow, or install from 
 ## Try it
 
 - “Find three sellable surfaces in Tashkent, Uzbekistan. Show their METER IDs, addresses, operator and digital flag.”
-- “Calculate the audience Universe in Tashkent for ages 20–45, all genders and income groups A, B and C.”
+- “Calculate the audience Universe in Tashkent from 2026-09-01 through 2026-09-07 for ages 20–45, all genders and income groups A, B and C. Use the city's default OTS model.”
 - “Create a test campaign for 1–7 September 2026 with those surfaces and calculate OTS, LTS and Reach 1+. I confirm creating it.”
 - “Create an XLSX address program from that saved campaign, with city totals, the surface table and a numbered city map.”
 
@@ -60,9 +62,9 @@ Client-ready address programs include a city map whose point numbers match the i
 Version 2.0.0 uses the METER Planning tools listed in the [routing guide](skills/meter/references/api-routing.md) with their API units, effects and requirements. The earlier METER v4 tools (legacy and New OTS calculations, broadcast, mock campaigns, spectrum combination) are retired; their results are not comparable with Planning results.
 
 - **Settings per city.** OTS version and reach model come from the city catalog; the city default is used unless another listed setting is requested and the connection has the corresponding feature. See [methodology](skills/meter/references/methodology.md). An optional offline routing helper checks a requested setting against a retained city list.
-- **Historical periods only.** Calculations end at least two days before today. For future dates the skill calculates a comparable past period and labels the result as an estimate by historical analog; it never presents a forecast. There is no broadcast or share-of-voice calculation.
+- Universe requires both `dateFrom` and `dateTo` for OTS 1, OTS 2 and the city default. Use at most 90 calendar days inclusive, starting within the last 13 months (UTC). Paid access includes `long_period` by default. Campaign calculations end at least two UTC days before today. For future dates the skill calculates a comparable past period and labels the result as an estimate by historical analog. There is no forecast, broadcast or share-of-voice calculation.
 - **Units of the results.** City OTS and LTS arrive in thousands and are reported as contacts after one conversion; Reach 1+ people come from the saved result; Reach N+ is a fraction of that result's Universe. Per-surface values have an undocumented scale and are shown as returned. Reach is never summed across surfaces or cities. See [metrics](skills/meter/references/metrics.md).
-- **Changes need consent.** Create, edit and calculate only on request. Edits that replace settings or surfaces can clear results and require the latest version and edit lock. Deleting a campaign or city, changing country or taking over a lock requires a separate confirmation. An audience segment export sends mobile-device IDs outside METER only after confirmation of city, segment type, recipient and size. Never resend automatically.
+- **Changes need consent.** Create, edit and calculate only on request. Edits that replace settings or surfaces can clear results and require the latest version and edit lock. Deleting a campaign or city, changing country or taking over a lock requires a separate confirmation.
 
 Campaign Reach optimization compares whole-program calculations under a persisted brief. The optional local ledger checker and the Planning read-back helper detect changed requests, check units and select the best recorded feasible result; they are not a hosted optimizer or proof of global optimality. See [campaign planning](skills/meter/references/campaign-planning.md).
 
@@ -80,19 +82,19 @@ First identify the requested connection and the failing layer. A different METER
 - **Existing access required:** explain that the capability is unavailable under the signed-in account’s current access. Check existing access with the account administrator; do not start a subscription, upgrade or payment flow. Reinstalling or repeated sign-in does not change access.
 - **Planning setup or access changed.** Check status again after connecting in METER. Keep prior data hidden until access is confirmed. For an unavailable account, contact METER support with the public request ID.
 - **Country, city or feature unavailable:** the connection does not include it. Do not switch country, identity or campaign to bypass it.
-- **API units.** If a window is exhausted, wait until the reported local reset time. If calls are disabled, contact the administrator. Avoid automatic retries.
+- **API units.** If a window is exhausted, wait until the reported local reset time. If calls are disabled, contact a METER administrator. Avoid automatic retries.
 - **Calculation blocked.** Check all reasons in `error.issues[]`. Verify the period, available features and method, the roster of 1–200 surfaces per city and any required saved calculation. For conversion wait until `availableOn`. Agree on changes before spending units.
 - **Campaign changed or locked.** Re-read the campaign and version. Even a write to your own locked campaign can return `lock_held` with a missing or stale `editToken`. Check the current edit session. If ownership is unclear, wait for release or expiry. Never take over your own lock.
-- **Unknown outcome or timeout.** Check access and the saved state before acting. An uncertain lock acquisition may return `error.editToken`. Only the same session can use it to renew or release that campaign's lock. Keep it private. Never replay a takeover or segment export.
+- **Unknown outcome or timeout.** Check access and the saved state before acting. An uncertain lock acquisition may return `error.editToken`. Only the same session can use it to renew or release that campaign's lock. Keep it private. Never replay a takeover or an uncertain write.
 - **Retired tool name:** an older client or instruction called a v4 tool; use the Planning tools from the current tool list.
 
 ## Data and security
 
-The package contains instructions, branding, an HTTPS MCP configuration and local helpers for OTS settings, saved results, campaign validation, budgets, XLSX exports and diagnostics. Helpers need no network or credentials. Export helpers write only explicitly named new local outputs. The plugin installs no hooks, local MCP server or database connector. Planning inputs and results pass between your assistant and METER. A confirmed segment delivery goes to the recipient you name. Keep account identifiers, raw errors, tokens and passwords out of prompts and issues. See [data handling](docs/data-handling.md) and [security reporting](SECURITY.md).
+The package contains instructions, branding, an HTTPS MCP configuration and local helpers for OTS settings, saved results, campaign validation, budgets, XLSX exports and diagnostics. Helpers need no network or credentials. Export helpers write only explicitly named new local outputs. The plugin installs no hooks, local MCP server or database connector. Planning inputs and results pass between your assistant and METER. METER attributes usage to the actual account, team and plugin key. The plugin provides aggregate audience metrics only. Keep account identifiers, raw errors, tokens and passwords out of prompts and issues. See [data handling](docs/data-handling.md) and [security reporting](SECURITY.md).
 
 ## Development and review
 
-Merge the Planning client into `main` only after the live MCP has switched to the Planning catalog. Verify the switch against the tools available to an authorized account. A merge does not authorize submission or publication.
+Merge the Planning client into `main` only after the live MCP has switched to the Planning catalog. Verify the switch against the tools available to an authorized account. Verify that only the revised Planning tools are exposed, including the dated Universe request. A merge does not authorize submission or publication.
 
 ```sh
 claude plugin validate .claude-plugin/plugin.json
