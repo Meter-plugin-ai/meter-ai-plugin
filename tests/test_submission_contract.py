@@ -103,6 +103,11 @@ class SubmissionContractTests(unittest.TestCase):
         audience = next(c for c in cases if "targetable audience" in c["user_prompt"])
         self.assertIn("Refuses to create or export", audience["expected_output"])
 
+    def test_fresh_positive_cases_start_by_checking_access(self):
+        for case in SOURCE["test_cases"]:
+            with self.subTest(case=case["description"]):
+                self.assertEqual(triggered(case)[0], "meter-" + CATALOG["status_tool"]["tool"])
+
     def test_connection_change_requires_explicit_preview_consent_in_both_clients(self):
         tool = CATALOG["connection_tool"]
         hints = SOURCE["tools"]["meter-" + tool["tool"]]["annotations"]

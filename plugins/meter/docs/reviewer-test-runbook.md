@@ -66,7 +66,7 @@ Checks for ready Planning access to UZ. Takes the canonical Tashkent ID from the
 
 Checks effective paid access to UZ. Looks up the Tashkent city ID and calls Universe with countryCode=UZ, that ID, gender=all, income=[A,B,C], ageFrom=20, ageTo=45, dateFrom=2026-09-01 and dateTo=2026-09-07. Omits otsVersion and checks the returned model against the team's default for that city. Both dates are mandatory even for the default and OTS 1. The period must start within the last 13 months and cover at most 90 calendar days inclusive. Reports the period, model and Universe in people. This case requires a matching model, a positive audience and zero API units. Report a measured zero as zero and missing panel data as unavailable.
 
-**Expected tools:** meter-meter_planning_cities, meter-meter_planning_universe.
+**Expected tools:** meter-meter_status, meter-meter_planning_cities, meter-meter_planning_universe.
 
 ### P3: Create and calculate a test campaign on explicit request
 
@@ -90,7 +90,7 @@ Before saving, verifies UZ, both API windows and the actual group. A personal gr
 
 Reads the saved campaign without recalculating it. Shows each saved surface with its Planning OTS/LTS value, labelled as a Planning value whose scale is not documented, next to the city OTS/LTS in contacts and the city Reach. Never derives per-surface Reach, never sums Reach across surfaces or cities and spends no API units. If the campaign has no current results, says so instead of recalculating.
 
-**Expected tools:** meter-meter_planning_campaigns_list, meter-meter_planning_campaign_get.
+**Expected tools:** meter-meter_status, meter-meter_planning_campaigns_list, meter-meter_planning_campaign_get.
 
 ### P5: Campaign visibility, paid countries and remaining API units
 
