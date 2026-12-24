@@ -53,6 +53,10 @@ def prepare(ledger, model):
     summary = campaign.summarize(ledger)
     require(summary["final_confirmed"], "a successful fresh final_validation is required")
     campaign.no_secrets(model, "inventory and budget")
+    requested_budget = ledger["brief"]["budget_mode"] != "none"
+    if requested_budget:
+        require(model["campaign"].get("planned_period") == ledger["brief"].get("planned_period"),
+                "budget placement period differs from brief")
     normalized = inventory.calculate(model)
     final = next(s for s in ledger["scenarios"] if s["name"] == ledger["final_scenario"])
     ids = final["request"]["surfaceIds"]
@@ -82,7 +86,6 @@ def prepare(ledger, model):
     require(campaign.canonical(normalized["campaign"]["parameters"]) == campaign.canonical(ledger["brief"]["parameters"]),
             "budget/export parameters differ from final calculation")
     require(normalized["campaign"]["currency"] == ledger["brief"]["constraints"]["currency"], "export currency mismatch")
-    requested_budget = ledger["brief"]["budget_mode"] != "none"
     if requested_budget:
         require("media" in model["required_components"], "requested budget must include media")
         cost = final.get("cost")

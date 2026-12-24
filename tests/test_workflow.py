@@ -104,6 +104,34 @@ def fixture():
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_analog_costs_follow_the_plan_even_for_equal_totals_and_partial_budgets(self):
+        ledger, model = fixture()
+        plan = {"dateFrom": "2027-03-01", "dateTo": "2027-03-31", "basis": "approved analog"}
+        ledger["brief"]["planned_period"] = plan
+        with self.assertRaisesRegex(ValueError, "placement period"):
+            campaign.summarize(ledger)
+        model["campaign"]["planned_period"] = deepcopy(plan)
+        for rule in model["price_rules"]:
+            rule.update(valid_from="2026-08-01", valid_to="2027-03-31")
+        for row in ledger["scenarios"]:
+            if row.get("cost"):
+                ids = row["request"]["surfaceIds"]
+                row["cost"] = budget.calculate({**model, "selected_ids": ids})["ledger_cost"]
+        bundle = export.prepare(ledger, model)
+        self.assertEqual(bundle["budget"]["total"]["base"], "127468000.00")
+        self.assertEqual(bundle["budget"]["ledger_cost"]["planned_period"], plan)
+        self.assertEqual(bundle["brief"]["parameters"]["dateFrom"], "2026-08-01")
+        # The same roster, rate and number of days do not authorize using a different month.
+        model["campaign"]["planned_period"].update(dateFrom="2027-01-01", dateTo="2027-01-31")
+        with self.assertRaisesRegex(ValueError, "placement period"):
+            export.prepare(ledger, model)
+        ledger["scenarios"][-1].pop("cost")
+        model["price_rules"] = [r for r in model["price_rules"] if r["component"] != "installation"]
+        with self.assertRaisesRegex(ValueError, "placement period"):
+            export.prepare(ledger, model)
+        model["campaign"]["planned_period"] = deepcopy(plan)
+        self.assertFalse(export.prepare(ledger, model)["budget"]["budget_complete"])
+
     def test_selection_budget_and_export_share_final_program_and_own_universe(self):
         ledger, model = fixture()
         summary = campaign.summarize(ledger)

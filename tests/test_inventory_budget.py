@@ -46,6 +46,40 @@ def fixture():
 
 
 class InventoryBudgetTests(unittest.TestCase):
+    def test_analog_prices_and_monthly_proration_use_placement_dates(self):
+        model = fixture()
+        model["selected_ids"] = [1]
+        campaign = model["campaign"]
+        campaign["parameters"].update(dateFrom="2026-09-01", dateTo="2026-09-30")
+        planned = {"dateFrom": "2027-03-01", "dateTo": "2027-03-30", "basis": "historical analog"}
+        campaign["planned_period"] = planned
+        rule = model["price_rules"][0]
+        rule["match"]["id"] = 1
+        rule.update(status="confirmed", amounts=dict.fromkeys(("low", "base", "high"), "310"),
+                    valid_from="2026-09-01", valid_to="2026-09-30")
+        with self.assertRaisesRegex(budget.ModelError, "price validity"):
+            budget.calculate(model)
+        rule.update(valid_from="2027-03-01", valid_to="2027-03-31")
+        cost = budget.calculate(model)["ledger_cost"]
+        self.assertEqual(cost["amount_decimal"], "300.00")  # March 30/31, not September 30/30
+        self.assertEqual(cost["campaign_parameters"]["dateFrom"], "2026-09-01")
+        self.assertEqual(cost["planned_period"], planned)
+        rule["unit"] = "campaign"
+        with self.assertRaisesRegex(budget.ModelError, "exact period"):
+            budget.calculate(model)
+        rule["valid_to"] = "2027-03-30"
+        self.assertEqual(budget.calculate(model)["total"]["base"], "310.00")
+        planned["dateTo"] = "2027-03-31"
+        self.assertEqual(cost["planned_period"]["dateTo"], "2027-03-30")
+
+    def test_analog_budget_rejects_invalid_placement_before_selection(self):
+        model = fixture()
+        model.update(selected_ids=[], price_rules=[])
+        for end in ("2026-12-31", "2027-01-30", "2027-04-01"):
+            model["campaign"]["planned_period"] = {"dateFrom": "2027-01-01", "dateTo": end, "basis": "test"}
+            with self.subTest(end=end), self.assertRaises(budget.ModelError):
+                budget.calculate(model)
+
     def test_budget_uses_the_same_inclusive_campaign_limit(self):
         model = fixture()
         params = model["campaign"]["parameters"]

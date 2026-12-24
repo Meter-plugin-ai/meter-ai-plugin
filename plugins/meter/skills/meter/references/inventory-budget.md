@@ -23,6 +23,12 @@ Specify whether a rate is for the exact campaign, a day or a calendar month. Pro
 
 Separate media, production, installation, creative, fees, tax and reserve. Declare the required/included components and explain omissions. A missing price is unavailable, not zero. A zero charge requires an explicit supported assumption or quote. A total combining estimated and confirmed costs remains estimated. Low/high values are model scenarios, not statistical confidence intervals. A spending cap evaluated against an estimate remains provisional; compare the upper scenario when the user requires protection against that uncertainty.
 
+### Pricing a future placement
+
+For a historical analog, keep the measured audience dates in `campaign.parameters`. Copy the entire `brief.planned_period` object into `campaign.planned_period`, including the two placement dates and `basis`. Both intervals must have the same number of calendar days, up to 90 inclusive. With no analog, omit the field or set it to null.
+
+Use the placement dates for rate validity, exact campaign quotes and calendar proration. For a 1–30 March placement measured against a 30-day September analog, a monthly rate covers 30/31 of March. A September-only quote cannot price that placement. Include only rates covering the placement and recalculate the costs if its dates change.
+
 ## Optional local helper
 
 Use the bundled [inventory-budget.py](../scripts/inventory-budget.py) when local Python/file execution is available. It normalizes sourced cards, checks pricing matches, calculates costs with decimal arithmetic and returns a structured JSON dataset. It uses no network, credentials or price feed and does not authenticate quoted sources. Otherwise perform the same checks with available client tools; do not claim the helper ran.
@@ -41,6 +47,7 @@ The example below is a **synthetic executable fixture**, not a suggested price o
   "dimension_unit": "m",
   "campaign": {
     "currency": "UZS", "money_decimals": 2,
+    "planned_period": null,
     "parameters": {
       "country": "UZ", "city": "tashkent", "dateFrom": "2026-08-01", "dateTo": "2026-08-31",
       "audience": {"gender": "all", "income": ["B", "C"], "ageFrom": 18, "ageTo": 55},

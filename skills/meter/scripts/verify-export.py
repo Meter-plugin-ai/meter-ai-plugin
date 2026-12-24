@@ -153,8 +153,8 @@ def verify(bundle, filename):
         result = bundle["result"]
         frequency = bundle["summary"]["frequency"]
 
-        def literal(ref, expected):
-            cell = summary.get(ref, {})
+        def literal(ref, expected, sheet=summary):
+            cell = sheet.get(ref, {})
             require(cell.get("formula") is None and cell.get("type") in ("s", "inlineStr", "str")
                     and cell.get("value") in (expected, "'" + expected),
                     "campaign metadata mismatch at " + ref)
@@ -248,6 +248,9 @@ def verify(bundle, filename):
         budget = bundle["budget"]
         if budget:
             saved = cells(sheets["Бюджет"])
+            require(budget["campaign"].get("planned_period") == planned, "budget placement period mismatch")
+            placement = planned or parameters
+            literal("A5", f"Бюджет размещения с {placement['dateFrom']} по {placement['dateTo']}", saved)
             for i, line in enumerate(budget["line_items"], 7):
                 for col, key in zip("JKL", ("low", "base", "high")):
                     require(saved[f"{col}{i}"]["formula"], "budget amount is not editable through a formula")

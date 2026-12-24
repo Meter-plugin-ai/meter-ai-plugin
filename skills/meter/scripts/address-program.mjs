@@ -66,6 +66,7 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
     require(same(budgetData.selected_ids, ids), 'budget roster mismatch');
     require(budgetData.campaign.currency === data.brief.constraints.currency, 'budget currency mismatch');
     require(same(budgetData.campaign.parameters, data.brief.parameters), 'budget parameters mismatch');
+    require(same(budgetData.campaign.planned_period ?? null, data.brief.planned_period ?? null), 'budget placement period mismatch');
   }
   const { Workbook, SpreadsheetFile } = await import('@oai/artifact-tool');
   const wb = Workbook.create();
@@ -166,6 +167,8 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
     budget.getRange('A2').format.font = { name: 'Arial', size: 15, bold: true, color: '#390050' };
     budget.getRange('A3').values = [['Синие ставки редактируются. Изменение ID, периода, аудитории или размещения требует нового расчёта METER.']];
     budget.getRange('A4').values = [[text(`Статус: ${budgetData.budget_status}; не включено: ${budgetData.not_included_components.join(', ')}. Low / Base / High — сценарии модели.`)]];
+    const placement = planned ?? p;
+    budget.getRange('A5').values = [[`Бюджет размещения с ${placement.dateFrom} по ${placement.dateTo}`]];
     budget.getRange('A6:R6').values = [['ID','Компонент','Единица','База Low','База Base','База High','Ставка Low','Ставка Base','Ставка High','Сумма Low','Сумма Base','Сумма High','Статус','Источник','Основание','Дата цены','Действует с','Действует по']];
     header(budget, 'A6:R6');
     const componentRows = new Map();
@@ -241,7 +244,7 @@ export async function build(bundlePath, outputPath, { previewDirectory = null } 
   // Independently validate persisted formulas/values using verify-export.py after export.
   if (previewDirectory) {
     await fs.mkdir(previewDirectory, { recursive: true });
-    for (const [sheetName, range, file] of [['Карта и итог',`A2:B${summaryLast}`,'summary.png'],['Адресная программа',`A5:N${Math.min(last, 11)}`,'addresses.png'], ...(budget ? [['Бюджет', `A6:M${Math.min(totalRow + 1, 15)}`, 'budget.png']] : [])]) {
+    for (const [sheetName, range, file] of [['Карта и итог',`A2:B${summaryLast}`,'summary.png'],['Адресная программа',`A5:N${Math.min(last, 11)}`,'addresses.png'], ...(budget ? [['Бюджет', `A5:M${Math.min(totalRow + 1, 15)}`, 'budget.png']] : [])]) {
       const image = await wb.render({ sheetName, range, scale: 1.4 });
       await fs.writeFile(path.join(previewDirectory, file), new Uint8Array(await image.arrayBuffer()));
     }

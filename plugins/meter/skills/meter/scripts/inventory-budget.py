@@ -3,6 +3,7 @@
 import argparse
 import calendar
 from collections import defaultdict
+from copy import deepcopy
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
@@ -223,6 +224,25 @@ def month_quantity(start, end):
     return result
 
 
+def billing_period(campaign):
+    """Keep the audience calculation dates intact when pricing a future placement."""
+    def interval(period, label):
+        check(isinstance(period, dict), f"{label} must be an object")
+        start, end = (date.fromisoformat(text(period.get(k), f"{label}.{k}")) for k in ("dateFrom", "dateTo"))
+        check(start <= end, f"{label} date range is reversed")
+        check((end - start).days + 1 <= 90, f"{label} period exceeds 90 calendar days inclusive")
+        return start, end
+
+    start, end = interval(campaign["parameters"], "campaign")
+    planned = campaign.get("planned_period")
+    if planned is None:
+        return start, end
+    first, last = interval(planned, "planned_period")
+    text(planned.get("basis"), "planned_period.basis")
+    check(last - first == end - start, "planned_period and historical analog must have the same length")
+    return first, last
+
+
 def calculate(model):
     check(model["schema_version"] == 1 and type(model["schema_version"]) is int, "schema_version must be 1")
     source_reference = text(model.get("inventory_source_reference"), "inventory_source_reference")
@@ -239,9 +259,7 @@ def calculate(model):
     parameters = campaign["parameters"]
     check(isinstance(parameters, dict) and "surfaces" not in parameters, "campaign.parameters must exclude surfaces")
     text(parameters.get("city"), "campaign city")
-    start, end = (date.fromisoformat(text(parameters.get(k), k)) for k in ("dateFrom", "dateTo"))
-    check(start <= end, "campaign date range is reversed")
-    check((end - start).days + 1 <= 90, "campaign period exceeds 90 calendar days inclusive")
+    start, end = billing_period(campaign)
     currency = campaign["currency"]
     check(isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency), "invalid currency")
     precision = campaign.get("money_decimals", 2)
@@ -391,9 +409,11 @@ def calculate(model):
     ledger_cost = None
     if complete:
         ledger_cost = {"amount": float(subtotal["base"]), "currency": currency, "status": status,
-                       "surface_ids": selected, "campaign_parameters": parameters,
+                       "surface_ids": selected, "campaign_parameters": deepcopy(parameters),
                        "amount_decimal": money(subtotal["base"]), "source_reference": model_reference,
                        "low": money(subtotal["low"]), "high": money(subtotal["high"])}
+        if campaign.get("planned_period") is not None:
+            ledger_cost["planned_period"] = deepcopy(campaign["planned_period"])
     return {
         "schema_version": 1, "inventory_source_reference": source_reference, "rows": rows,
         "eligible_ids": [r["id"] for r in rows if r["planning_eligible"]],

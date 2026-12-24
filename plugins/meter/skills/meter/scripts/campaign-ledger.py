@@ -284,6 +284,8 @@ def summarize(ledger):
                 f"{name}: spending cap requires a cost")
         if cost is not None:
             object_value(cost, f"{name}.cost")
+            require(canonical(cost.get("planned_period")) == canonical(planned),
+                    f"{name}: budget placement period differs from brief")
             amount = number(cost["amount"], f"{name}.cost")
             require(cost["currency"] == currency, f"{name}: cost currency mismatch")
             require(cost["status"] in ("estimate", "confirmed"), f"{name}: invalid cost status")
