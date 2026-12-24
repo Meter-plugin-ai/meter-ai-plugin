@@ -46,6 +46,16 @@ def fixture():
 
 
 class InventoryBudgetTests(unittest.TestCase):
+    def test_budget_uses_the_same_inclusive_campaign_limit(self):
+        model = fixture()
+        params = model["campaign"]["parameters"]
+        params["dateFrom"] = "2026-06-03"
+        model["price_rules"][0]["valid_from"] = "2026-06-01"
+        self.assertTrue(budget.calculate(model)["budget_complete"])
+        params["dateFrom"] = "2026-06-02"
+        with self.assertRaisesRegex(budget.ModelError, "90 calendar days"):
+            budget.calculate(model)
+
     def test_preselection_keeps_fraction_model_and_never_binds_an_empty_total(self):
         model = fixture()
         model["selected_ids"] = []

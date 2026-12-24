@@ -259,6 +259,17 @@ class CampaignLedgerTests(unittest.TestCase):
         self.assertEqual(summary["period_features"], ["long_period"])
         self.assertEqual(summary["methodology"], "OTS 1, reach model legacy legacy-v4")
 
+    def test_planned_period_cannot_extend_the_historical_analog(self):
+        ledger = fixture()
+        ledger["brief"]["parameters"].update(dateFrom="2026-06-03", dateTo="2026-08-31")
+        planned = {"dateFrom": "2027-01-01", "dateTo": "2027-03-31", "basis": "same duration"}
+        ledger["brief"]["planned_period"] = planned
+        self.assertEqual(module.summarize(ledger)["period_days"], 90)
+        for end, reason in (("2027-04-01", "90 calendar days"), ("2027-03-30", "same length")):
+            planned["dateTo"] = end
+            with self.subTest(end=end), self.assertRaisesRegex(module.LedgerError, reason):
+                module.summarize(ledger)
+
     def test_inclusive_period_and_paid_default_for_both_models(self):
         for version in (1, 2):
             for days in (1, 32, 33, 90, 91):

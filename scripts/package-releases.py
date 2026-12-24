@@ -12,9 +12,9 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output-dir", type=Path, default=root / "dist")
-parser.add_argument("--chatgpt-name", default="meter", help="Existing publisher plugin name; keep its identity on updates")
+parser.add_argument("--chatgpt-name", default="meter-openai", help="Existing publisher plugin name; keep its identity on updates")
 args = parser.parse_args()
-if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", args.chatgpt_name):
+if len(args.chatgpt_name) > 64 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.chatgpt_name):
     parser.error("--chatgpt-name must be a lowercase plugin slug")
 subprocess.run([sys.executable, str(root / "scripts/build-openai-package.py"), "--check"], check=True)
 subprocess.run([sys.executable, str(root / "scripts/validate-package.py")], check=True)
@@ -24,7 +24,6 @@ out.mkdir(parents=True, exist_ok=True)
 openai = root / "plugins/meter"
 codex_files = {str(p.relative_to(openai)): p for p in openai.rglob("*") if p.is_file()}
 # Keep the standalone skill archive for clients that accept skills only.
-# The current OpenAI publisher portal accepts the complete Codex archive.
 skill_root = openai / "skills/meter"
 skills_files = {str(p.relative_to(skill_root)): p for p in skill_root.rglob("*") if p.is_file()}
 if (root / "LICENSE").is_file():
@@ -39,18 +38,35 @@ if (root / "LICENSE").is_file():
 # Root README links to the generated package; include that public package, never .git or private files.
 for name, p in codex_files.items():
     claude_files["plugins/meter/" + name] = p
+
+
+def chatgpt_manifests():
+    # Keep both formats in the public upload without changing the Codex marketplace.
+    legacy = json.loads(codex_files[".codex-plugin/plugin.json"].read_bytes())
+    legacy["name"] = args.chatgpt_name
+    ext = legacy["extensions"]["com.openai"]
+    if legacy.get("apps") is not None or ext.get("apps") is not None or ".app.json" in codex_files:
+        raise ValueError("App bindings cannot be included in a public upload")
+    portable = {"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+                **{k: v for k, v in legacy.items() if k not in ("skills", "mcpServers", "interface", "extensions")},
+                "extensions": {"com.openai": {**ext, "interface": legacy["interface"]}}}
+    servers = json.loads(codex_files[".mcp.json"].read_bytes())["mcpServers"]
+    # validate-package.py has already checked the source transports and HTTPS URLs.
+    mcp = {"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+           "mcpServers": {name: {"type": "streamable-http", "url": srv["url"]} for name, srv in servers.items()}}
+    docs = {".codex-plugin/plugin.json": legacy, "plugin.json": portable, "mcp.json": mcp}
+    return {name: (json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode() for name, doc in docs.items()}
+
+
 hashes = {}
 for label, files in (("codex", codex_files), ("chatgpt", codex_files), ("openai-skills", skills_files), ("claude", claude_files)):
     archive = out / f"meter-{label}-{version}.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        for name, p in sorted(files.items()):
-            if p.resolve() != p:
-                raise ValueError("Symlinks are not accepted in release archives")
-            content = p.read_bytes()
-            if label == "chatgpt" and name == ".codex-plugin/plugin.json":
-                manifest = json.loads(content)
-                manifest["name"] = args.chatgpt_name
-                content = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode()
+        if any(path.resolve() != path for path in files.values()):
+            raise ValueError("Symlinks are not accepted in release archives")
+        generated = chatgpt_manifests() if label == "chatgpt" else {}
+        for name in sorted(files.keys() | generated.keys()):
+            content = generated[name] if name in generated else files[name].read_bytes()
             info = zipfile.ZipInfo(name, (2026, 9, 7, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16

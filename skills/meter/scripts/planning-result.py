@@ -70,7 +70,8 @@ def convert(campaign, ledger, source_reference, expected_ids=None):
     ledger_module.no_secrets(ledger)
     brief = ledger["brief"]
     parameters = brief["parameters"]
-    start, end, _ = ledger_module.validate_parameters(parameters)
+    start, end, days = ledger_module.validate_parameters(parameters)
+    ledger_module.validate_planned_period(brief.get("planned_period"), days)
     objective = brief["objective"]
     frequency, basis = objective["frequency"], objective["contact_basis"]
     require(isinstance(source_reference, str) and source_reference.strip(), "source reference required")

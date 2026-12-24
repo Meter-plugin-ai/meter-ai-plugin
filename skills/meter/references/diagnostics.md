@@ -4,7 +4,7 @@ Use this guide for connection status, missing tools, failures, unit limits and v
 
 ## Identify the connection and loaded content
 
-For Codex this package is `meter@meter-public`; Claude's marketplace identity is `meter@meter-plugins`. A client may prefix tool names, but a matching `meter_status` suffix does not establish the provider. Check the connection identity in the client's discovery result. A separate METER connector or a conversation search result is not evidence that this package is installed twice; do not remove it without the user's instruction. Finish pending tool discovery before concluding that a tool is missing. Once the intended connection is ready, call its `meter_status` once if the task has no retained status observation. A ready status lists the countries and features of the connection; it does not validate a particular calculation.
+For Codex this package is `meter@meter-public`; Claude's marketplace identity is `meter@meter-plugins`. A client may prefix tool names, but a matching `meter_status` suffix does not establish the provider. Check the connection identity in the client's discovery result. A separate METER connector or a conversation search result is not evidence that this package is installed twice; do not remove it without the user's instruction. Finish pending tool discovery before concluding that a tool is missing. Skip discovery and status checks for clearly unsupported requests. For supported tasks, call the intended connection’s `meter_status` once if the task has no retained status observation. A ready status lists the countries and features of the connection; it does not validate a particular calculation.
 
 Record versions with their sources and observation times:
 

@@ -241,6 +241,7 @@ def calculate(model):
     text(parameters.get("city"), "campaign city")
     start, end = (date.fromisoformat(text(parameters.get(k), k)) for k in ("dateFrom", "dateTo"))
     check(start <= end, "campaign date range is reversed")
+    check((end - start).days + 1 <= 90, "campaign period exceeds 90 calendar days inclusive")
     currency = campaign["currency"]
     check(isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency), "invalid currency")
     precision = campaign.get("money_decimals", 2)

@@ -170,13 +170,16 @@ def methodology(parameters):
     return label
 
 
-def validate_planned_period(value):
+def validate_planned_period(value, measured_days):
     if value is None:
         return None
     object_value(value, "planned_period")
     start = date.fromisoformat(nonblank(value.get("dateFrom"), "planned_period.dateFrom"))
     end = date.fromisoformat(nonblank(value.get("dateTo"), "planned_period.dateTo"))
     require(start <= end, "planned_period is reversed")
+    planned_days = (end - start).days + 1
+    require(planned_days <= MAX_PERIOD_DAYS, "planned_period exceeds 90 calendar days inclusive")
+    require(planned_days == measured_days, "planned_period and historical analog must have the same length")
     nonblank(value.get("basis"), "planned_period.basis")
     return value
 
@@ -220,7 +223,7 @@ def summarize(ledger):
     brief = object_value(ledger["brief"], "brief")
     parameters = brief["parameters"]
     start, end, days = validate_parameters(parameters)
-    planned = validate_planned_period(brief.get("planned_period"))
+    planned = validate_planned_period(brief.get("planned_period"), days)
     objective = object_value(brief["objective"], "objective")
     require(objective.get("metric") == "city_reach_n_plus", "objective must be city Reach N+")
     frequency = integer(objective.get("frequency"), "frequency")

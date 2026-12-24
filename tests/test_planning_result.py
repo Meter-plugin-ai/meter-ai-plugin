@@ -58,6 +58,15 @@ def brief(frequency=1, basis="ots"):
 
 
 class ReadbackTests(unittest.TestCase):
+    def test_readback_cannot_relabel_a_week_as_a_longer_campaign(self):
+        request = brief()
+        planned = {"dateFrom": "2027-01-01", "dateTo": "2027-01-07", "basis": "same duration"}
+        request["brief"]["planned_period"] = planned
+        readback.convert(campaign(), request, "saved.json")
+        planned["dateTo"] = "2027-04-01"
+        with self.assertRaisesRegex(readback.LedgerError, "90 calendar days"):
+            readback.convert(campaign(), request, "saved.json")
+
     def test_calculation_window_uses_utc_day_of_saved_result(self):
         saved = campaign()
         results = saved["legs"][0]["results"]

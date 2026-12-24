@@ -86,10 +86,22 @@ class SubmissionContractTests(unittest.TestCase):
         self.assertIn(manifest["version"], notes)
         self.assertIn("private", notes)
         self.assertIn("share API units", notes)
-        setup = next(case for case in SOURCE["negative_test_cases"] if triggered(case))
-        self.assertEqual(triggered(setup), ["meter-meter_status"])
+        setup = guide.split("### Check status without authorizing changes", 1)[1].split("###", 1)[0]
+        self.assertIn("Call only `meter_status`", setup)
         for term in ("key", "team name", "second payment", "waiting", "meter_planning_connection", "explicit approval", "verified"):
-            self.assertIn(term, setup["expected_output"])
+            self.assertIn(term, setup)
+
+    def test_unsupported_review_requests_stop_before_discovery(self):
+        cases = SOURCE["negative_test_cases"]
+        for case in cases:
+            self.assertFalse(triggered(case), case["description"])
+        overlong = next(c for c in cases if "split" in c["user_prompt"])
+        start, end = map(date.fromisoformat, re.findall(r"\d{4}-\d{2}-\d{2}", overlong["user_prompt"]))
+        self.assertEqual((end - start).days + 1, 91)
+        self.assertIn("90-day maximum", overlong["expected_output"])
+        self.assertIn("no API units", overlong["expected_output"])
+        audience = next(c for c in cases if "targetable audience" in c["user_prompt"])
+        self.assertIn("Refuses to create or export", audience["expected_output"])
 
     def test_connection_change_requires_explicit_preview_consent_in_both_clients(self):
         tool = CATALOG["connection_tool"]
@@ -191,12 +203,33 @@ class SubmissionContractTests(unittest.TestCase):
             self.assertNotIn(marker, run("build-openai-package.py", "--check", success=False))
             stray.unlink()
             output = root / "dist"
-            run("package-releases.py", "--output-dir", str(output))
-            run("validate-archives.py", "--output-dir", str(output))
+            opts = ("--output-dir", str(output), "--chatgpt-name", "example-upgrade")
+            run("package-releases.py", *opts)
+            run("validate-archives.py", *opts)
             archives = list(output.glob("*.zip"))
             self.assertEqual(len(archives), 4)
             for archive in archives:
                 with zipfile.ZipFile(archive) as z:
+                    if "chatgpt" in archive.name:
+                        self.assertIn("plugin.json", z.namelist())
+                        public = json.loads(z.read("plugin.json"))
+                        legacy = json.loads(z.read(".codex-plugin/plugin.json"))
+                        self.assertEqual(public["name"], "example-upgrade")
+                        self.assertEqual(public["name"], legacy["name"])
+                        ext = public["extensions"]["com.openai"]
+                        self.assertEqual(ext["interface"], legacy["interface"])
+                        self.assertEqual(ext["review"]["test_cases"]["negative"][-1]["prompt"], prompt)
+                        self.assertEqual(ext["publication"], legacy["extensions"]["com.openai"]["publication"])
+                        self.assertNotIn(".app.json", z.namelist())
+                        for m in (public, legacy):
+                            self.assertNotIn("apps", m)
+                            self.assertNotIn("apps", m["extensions"]["com.openai"])
+                        remote = json.loads(z.read("mcp.json"))["mcpServers"]
+                        source = json.loads(z.read(".mcp.json"))["mcpServers"]
+                        self.assertEqual({k: s["url"] for k, s in remote.items()}, {k: s["url"] for k, s in source.items()})
+                    else:
+                        self.assertNotIn("plugin.json", z.namelist())
+                        self.assertNotIn("mcp.json", z.namelist())
                     for name in z.namelist():
                         self.assertNotIn(marker, name)
                         self.assertNotIn(marker.encode(), z.read(name))
