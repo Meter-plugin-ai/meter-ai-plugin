@@ -6,7 +6,7 @@ jobs:
   package:
     runs-on: ubuntu-latest
     env:
-      METER_CHATGPT_NAME: app-6a9f9300f53c81918f5a07d887cb6cd8
+      METER_CHATGPT_NAME: meter-openai
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

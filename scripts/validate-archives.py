@@ -13,7 +13,7 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output-dir", type=Path, default=root / "dist")
-parser.add_argument("--chatgpt-name", default="meter")
+parser.add_argument("--chatgpt-name", default="meter-openai")
 args = parser.parse_args()
 out = args.output_dir.resolve()
 version = json.loads((root / ".claude-plugin/plugin.json").read_text())["version"]
@@ -27,8 +27,9 @@ for archive in archives:
         # Verify what each client actually receives, including the nested Codex
         # package in the Claude archive, rather than only checking ZIP validity.
         skill_prefix = "" if "openai-skills" in archive.name else "skills/meter/"
-        skill_root = root / "skills/meter"
-        skill_files = {str(p.relative_to(skill_root)): p.read_bytes() for p in skill_root.rglob("*") if p.is_file()}
+        skill_root = root / "plugins/meter/skills/meter"
+        skill_files = {str(p.relative_to(skill_root)): (root / "skills/meter" / p.relative_to(skill_root)).read_bytes()
+                       for p in skill_root.rglob("*") if p.is_file()}
         packaged_skill = {name[len(skill_prefix):] for name in names if name.startswith(skill_prefix)}
         expected_skill_names = set(skill_files)
         if "openai-skills" in archive.name and (root / "LICENSE").is_file():
@@ -67,11 +68,30 @@ for archive in archives:
             for name, content in expected.items():
                 assert z.read(name) == content, (name, "skill differs from tested source")
         else:
-            assert json.loads(z.read(".mcp.json"))["mcpServers"]["meter"]["url"] == "https://mcp.meter.ad/meter/mcp"
+            assert z.read(".mcp.json") == (root / ".mcp.json").read_bytes(), "stale connection definition"
+            assert z.read("docs/reviewer-test-runbook.md") == (root / "docs/reviewer-test-runbook.md").read_bytes()
         if "chatgpt" in archive.name or "codex" in archive.name:
             source = root / "plugins/meter"
-            assert set(names) == {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()}
-            for name in names:
+            expected = {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file()}
+            if "chatgpt" in archive.name:
+                assert set(names) == expected | {"plugin.json", "mcp.json"}
+                assert ".app.json" not in names
+                legacy = json.loads(z.read(".codex-plugin/plugin.json"))
+                public = json.loads(z.read("plugin.json"))
+                assert public.pop("$schema") == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+                assert not {"skills", "interface", "mcpServers", "apps"} & public.keys()
+                assert "apps" not in legacy and "apps" not in legacy["extensions"]["com.openai"]
+                public["interface"] = public["extensions"]["com.openai"].pop("interface")
+                assert public == {k: v for k, v in legacy.items() if k not in ("skills", "mcpServers")}
+                mcp = json.loads(z.read("mcp.json"))
+                assert mcp.pop("$schema") == "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+                for server in mcp["mcpServers"].values():
+                    assert server["type"] == "streamable-http"
+                    server["type"] = "http"
+                assert mcp == json.loads(z.read(".mcp.json"))
+            else:
+                assert set(names) == expected
+            for name in expected:
                 if "chatgpt" in archive.name and name == ".codex-plugin/plugin.json":
                     expected_manifest = json.loads((source / name).read_bytes())
                     expected_manifest["name"] = args.chatgpt_name

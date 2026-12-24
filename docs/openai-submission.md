@@ -1,5 +1,19 @@
 # OpenAI submission preparation
 
+## Version 2.0.0 preparation — METER Planning migration
+
+Version 2.0.0 replaces the 16 v4 tools with `meter_status`, `meter_planning_connection` and 26 Planning operations in the [routing guide](../skills/meter/references/api-routing.md). Each user, including agency members and reviewers, needs an active paid Wallet subscription for the plugin and a separate personal connection. Check personal and work access separately. Personal access covers paid countries. Work access covers only paid countries also enabled for the team. Only METER administrators manage teams.
+
+Universe requires both `dateFrom` and `dateTo` for OTS 1, OTS 2 and the city default. Use at most 90 calendar days inclusive, starting within the last 13 months (UTC). Paid access includes `long_period` by default. Campaign calculations end at least two UTC days before today.
+
+The manifest declares Read and Write. Three campaign writes can clear results and therefore carry a destructive warning. The connection tool also warns about replacing or revoking personal access. Each change requires a preview and explicit approval in chat. Separate confirmation depends on the action and arguments. No tool delivers audiences to third parties or manages teams. The review cases feed both the generated runbook and the OpenAI manifest. A matching hosted catalog, dedicated reviewer replay, MCP scan and portal import still require separate verification.
+
+Before submitting, sign in as the dedicated reviewer and verify an active METER Plugin subscription, a personal Planning connection and effective Uzbekistan access. Replay the [review cases](reviewer-test-runbook.md) in ChatGPT on web and mobile. Run Scan Tools with that account, then compare the imported tools, annotations, metadata and skills with the package and the reviewer’s permissions. Check that the demo is current and accessible. Record results separately. A publisher account or a local fixture cannot establish reviewer access.
+
+Merge the client into `main` only after the live MCP has switched to the Planning catalog. Confirm the switch using authorized discovery. Preparing archives or merging the client authorizes neither submission nor publication.
+
+For ChatGPT review, compare discovery with the signed-in account's existing permissions. Without a paid subscription only `meter_status` is available. When enabled for a paid account, `meter_planning_connection` lets the user manage their own connection in chat. Refresh the tool list after connecting. With connection management enabled, expect up to 16 tools in read mode. With a ready profile, an effective country, campaign writes and full tool permissions, expect 25 tools without optional features or 28 tools with `conversion` and `generate`. Restricted accounts can expose fewer tools. Never expand production permissions to match the manifest. Use synthetic fixtures for missing combinations and record those checks separately.
+
 ## Resubmission preparation — 7 November 2026
 
 OpenAI rejected the submitted 1.0.2 review on 6 November for test-case correctness and apparent digital commerce. Version 1.0.4 removes prices and transactional subscription guidance from the client and declares analytical existing-account access only. The canonical five positive and three negative cases now generate the reviewer runbook and package metadata; all campaign assumptions are explicit and New OTS fallback is conditional.
@@ -7,21 +21,21 @@ OpenAI rejected the submitted 1.0.2 review on 6 November for test-case correctne
 This is preparation, not a claim of reviewer readiness or resubmission. Direct owner-account MCP probes returned results for the original five positive cases and confirmed legacy date/audience sensitivity; they do not replace dedicated-reviewer OAuth or ChatGPT web/mobile replay. The hosted MCP also needs the corresponding neutral instruction/status/error release. Verify deployment, reviewer replay, current demo and portal scans before sending again. Earlier submission/status records below are historical and must not override the current portal.
 
 
-METER uses one complete plugin submission for the shared ChatGPT/Codex directory. Upload the complete `meter-chatgpt-VERSION.zip` to the existing METER publisher draft. It contains `.codex-plugin/plugin.json`, `.mcp.json`, branding assets and the METER skill with its references and helpers. The public endpoint is `https://mcp.meter.ad/meter/mcp`. A separate development connection is not automatically replaced by a directory publication.
+METER uses one complete plugin submission for the shared ChatGPT/Codex directory. Upload the complete `meter-chatgpt-VERSION.zip` as a new version of the published METER listing (`meter-openai`). Its root `plugin.json` and `mcp.json` use Agent Plugins 1.0. The archive also includes compatible `.codex-plugin/plugin.json` and `.mcp.json` files, branding assets and the METER skill with its references and helpers. The public endpoint is `https://mcp.meter.ad/meter/mcp`. A separate development connection is not automatically replaced by a directory publication.
 
 ## Prepared files
 
-- [Submission import JSON](../chatgpt-app-submission.json): proposed listing, actual safety annotations with explanations, five positive and three negative scenarios. Use the portal's import if available, otherwise copy the corresponding fields. The JSON is a preparation artifact, not a submitted application.
+- [Submission import JSON](../chatgpt-app-submission.json) contains the listing, tool annotations with explanations and positive and negative scenarios. Use the portal import when available.
 - [OpenAI package](../plugins/meter/README.md): installable Codex package and shared instructions.
 - [Technical verification](openai-verification.md): observed checks and limits.
-- [Reviewer test and demo runbook](reviewer-test-runbook.md): the eight submission prompts, acceptance criteria and recording sequence; dedicated-account execution is still pending.
+- [Reviewer test and demo runbook](reviewer-test-runbook.md): the submission prompts, acceptance criteria and recording sequence; dedicated-account execution is still pending.
 - [Review findings](openai-review-findings.md): server metadata and privacy review notes.
 
-Build from reviewed source using `python3 scripts/build-openai-package.py`. Check reproducibility with `python3 scripts/build-openai-package.py --check`. Generate archives using `python3 scripts/package-releases.py --output-dir /absolute/path/outside-the-checkout --chatgpt-name EXISTING_PLUGIN_NAME`, then validate using `python3 scripts/validate-archives.py --output-dir /absolute/path/outside-the-checkout --chatgpt-name EXISTING_PLUGIN_NAME`. In the current portal, choose **Upload new version** on the existing METER plugin and upload the complete ChatGPT archive. The `openai-skills` archive is only a standalone skill; it does not deliver branding or MCP configuration.
+Run `python3 scripts/build-openai-package.py` to regenerate the runbook and package. Use `python3 scripts/build-openai-package.py --check` to check both without writing. Generate archives with `python3 scripts/package-releases.py --output-dir /absolute/path/outside-the-checkout --chatgpt-name EXISTING_PLUGIN_NAME`, then verify with `python3 scripts/validate-archives.py --output-dir /absolute/path/outside-the-checkout --chatgpt-name EXISTING_PLUGIN_NAME`. When authorized for submission, use the full ChatGPT archive for the existing plugin. The standalone skill omits branding and connection configuration.
 
-Use the exact existing publisher plugin name shown by the portal when updating a migrated app; it may differ from `meter`. The ChatGPT archive preserves that name without changing the Codex marketplace identity. All other package contents are identical and verified. For a new plugin, the default name is `meter`.
+Use the exact existing publisher plugin name shown by the portal when updating a migrated app; it may differ from `meter`. The ChatGPT archive preserves that name without changing the Codex marketplace identity. The default name for the ChatGPT archive is `meter-openai`. Both manifest formats carry the same identity, listing, test cases and publication metadata. The Codex package retains the name `meter`. Never ship app bindings or reviewer credentials in the public upload.
 
-The generated manifest includes descriptions, logo/composer icon, four listing URLs and five positive/three negative review scenarios. Review scenarios are instructions, not passed test evidence. The publisher identity comes from the verified identity selected in OpenAI. Preserve existing country targeting, OAuth registration and domain verification. Check **Metadata & Skills** and **MCPs** after importing; uploading a package does not establish that either set of checks passed. Reviewer credentials and the demo URL remain in the secure portal and must not be embedded in the package.
+The generated manifest includes descriptions, logo/composer icon, four listing URLs and the positive and negative review scenarios. Review scenarios are instructions, not passed test evidence. The publisher identity comes from the verified identity selected in OpenAI. Preserve existing country targeting, OAuth registration and domain verification. Check **Metadata & Skills** and **MCPs** after importing; uploading a package does not establish that either set of checks passed. Reviewer credentials and the demo URL remain in the secure portal and must not be embedded in the package.
 
 ## Portal field guide
 
@@ -43,7 +57,7 @@ The generated manifest includes descriptions, logo/composer icon, four listing U
 | Reviewer account | Dedicated demo account with sample data only; include login URL, tenant/workspace, username, password and steps in the private portal field. No real user account, production customer data, MFA, email/SMS verification or private-network dependency. |
 | Demo recording | Required by the current form; provide a reviewer-accessible video of the plugin functioning in Developer Mode |
 
-The submitter needs Apps Management write access. Complete the portal's domain challenge at the exact generated `/.well-known/openai-apps-challenge` URL. Do not invent a challenge token or replace an existing token used by another listing. Then Scan Tools, reconcile the discovered names/annotations with the import JSON and rerun reviewer cases in ChatGPT.
+The submitter needs Apps Management write access. Complete the portal's domain challenge at the exact generated `/.well-known/openai-apps-challenge` URL. Do not invent a challenge token or replace an existing token used by another listing. For an authorized submission, run Scan Tools and compare the visible subset and annotations against the import JSON for that account's access. Record any untested methods and rerun applicable reviewer cases in ChatGPT.
 
 Submit only after server review findings and client tests are resolved. A package validation pass does not establish reviewer account readiness, OAuth interoperability on every client, legal readiness, submission or approval. After approval, publication is a separate action in the portal.
 

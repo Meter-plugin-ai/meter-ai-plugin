@@ -1,10 +1,12 @@
 # OpenAI review findings
 
+> Historical review of the retired v4 tools. For the Planning catalog, current permissions and confirmation rules see the [routing guide](../skills/meter/references/api-routing.md) and [reviewer runbook](reviewer-test-runbook.md).
+
 ## Descriptor review
 
 The reviewed METER MCP wrapper advertises 16 tools. All set explicit readOnlyHint=true, openWorldHint=false and destructiveHint=false. Every tool declares an outputSchema; the shared envelope has a broadly typed data payload, so this is not a complete method-specific result schema.
 
-The exposed operations retrieve inventory and compute audience/media metrics. No placement booking, advertising purchase, external messaging, segment export or permission changes are exposed. Normal operational auditing occurs; readOnly is interpreted here as no user-requested business-state mutation. The reviewer should reconcile that interpretation with OpenAI's wording about logging. Neither destructive nor public-write annotations should be inferred from incidental auditing alone.
+The exposed operations retrieve inventory and compute audience/media metrics. No placement booking, advertising purchase, external messaging or permission changes are exposed. Normal operational auditing occurs; readOnly is interpreted here as no user-requested business-state mutation. The reviewer should reconcile that interpretation with OpenAI's wording about logging. Neither destructive nor public-write annotations should be inferred from incidental auditing alone.
 
 The hosted analytics implementation is separate from this wrapper; this preparation is not an audit of every upstream calculation.
 
